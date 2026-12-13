@@ -1,5 +1,6 @@
 import type { Beat, BeatUnit, MetronomeOptions, Subdivision } from './types';
 
+export type Settings = { [K in keyof MetronomeOptions]?: MetronomeOptions[K] };
 type Practice = NonNullable<MetronomeOptions['practice']>;
 
 const units = {
@@ -11,6 +12,10 @@ const units = {
   32: 'thirty-second',
 } as const satisfies Record<number, BeatUnit>;
 
+const ticks = new Map<BeatUnit, number>([['dotted-quarter', 12]]);
+for (const [denominator, name] of Object.entries(units))
+  ticks.set(name, 32 / Number(denominator));
+
 interface Meter {
   timeSignature: string;
   beatUnit: BeatUnit;
@@ -20,6 +25,8 @@ interface Meter {
 export interface Rhythm extends Meter {
   bpm: number;
   subdivision: Subdivision;
+  countInBars: number;
+  durationBars: number;
   offbeat: number;
   meters?: readonly Meter[];
   crossBeats: number;
@@ -68,79 +75,103 @@ function parseMeter(signature: string, unit?: BeatUnit): Meter {
     count >= 6 &&
     count % 3 === 0 &&
     groups.length === 1;
-  const beatUnit = unit ?? (compound ? 'dotted-quarter' : writtenUnit);
-  if (beatUnit !== writtenUnit && !(compound && beatUnit === 'dotted-quarter'))
-    throw new RangeError('Beat unit does not fit ' + signature);
-  const beats =
-    beatUnit === 'dotted-quarter'
-      ? downbeat(count / 3)
-      : groups.flatMap(downbeat);
+  const beatUnit =
+    unit === undefined ? (compound ? 'dotted-quarter' : writtenUnit) : unit;
+  // Measure both the written groups and the pulse in thirty-second notes.
+  const tick = 32 / Number(bottom);
+  const pulse = ticks.get(beatUnit);
+  if (!pulse) throw new RangeError('Unknown beat unit');
+  const length = (count * tick) / pulse;
+  range('pulses per bar', length, 1, 16);
+  const beats = downbeat(length);
+  let boundary = 0;
+  for (const group of groups.slice(0, -1)) {
+    boundary += group * tick;
+    if (boundary % pulse)
+      throw new RangeError('Group accents must fall on a pulse');
+    beats[boundary / pulse] = 'accent';
+  }
   return { timeSignature: signature, beatUnit, beats };
 }
 
-function resolveMeters(
-  signature: MetronomeOptions['timeSignature'],
-  unit: BeatUnit | undefined,
-  beats: MetronomeOptions['beats'],
-  alternate: MetronomeOptions['alternateBeats']
-): Meter[] {
-  if (signature !== undefined) {
-    if (alternate !== undefined)
-      throw new RangeError(
-        'Use one time signature sequence instead of alternateBeats'
-      );
-    const signatures = typeof signature === 'string' ? [signature] : signature;
-    if (!Array.isArray(signatures) || signatures.length === 0)
-      throw new RangeError('Expected at least one time signature');
-    const meters = Array.from(signatures, value => parseMeter(value, unit));
-    const first = meters[0]!;
-    if (beats !== undefined) {
-      if (typeof beats === 'number' || beats.length !== first.beats.length)
-        throw new RangeError(
-          'Expected one pattern entry per pulse in the first bar'
-        );
-      first.beats = beats.slice();
-    }
-    return meters;
+function applyPattern(meter: Meter, pattern: readonly Beat[]) {
+  if (!Array.isArray(pattern) || pattern.length !== meter.beats.length)
+    throw new RangeError('Expected one pattern entry per pulse');
+  for (const beat of pattern) {
+    if (beat !== 'accent' && beat !== 'regular' && beat !== 'silent')
+      throw new TypeError('Invalid beat: ' + beat);
   }
-  if (unit !== undefined)
-    throw new RangeError('beatUnit requires a time signature');
-  const lengths = typeof alternate === 'number' ? [alternate] : alternate;
-  if (lengths !== undefined && (!Array.isArray(lengths) || !lengths.length))
-    throw new RangeError('Expected at least one alternate bar');
-  const first = beats ?? 4;
-  const pattern = typeof first === 'number' ? downbeat(first) : first.slice();
-  const meters: Meter[] = [
-    {
-      timeSignature: pattern.length + '/4',
-      beatUnit: 'quarter',
-      beats: pattern,
-    },
-  ];
-  for (const length of lengths ?? []) {
-    range('alternateBeats', length, 1, 16);
-    meters.push({
-      timeSignature: length + '/4',
-      beatUnit: 'quarter',
-      beats: downbeat(length),
-    });
+  meter.beats = pattern;
+}
+
+function resolveMeters({
+  timeSignature,
+  beatUnit,
+  beats,
+  alternateBeats,
+  pattern,
+}: Settings): Meter[] {
+  if (
+    pattern !== undefined &&
+    (beats !== undefined || alternateBeats !== undefined)
+  )
+    throw new RangeError('Use pattern without beats or alternateBeats');
+  if (
+    timeSignature !== undefined &&
+    (typeof beats === 'number' || alternateBeats !== undefined)
+  )
+    throw new RangeError('Use timeSignature without beat counts');
+  if (
+    beatUnit !== undefined &&
+    (typeof beats === 'number' || alternateBeats !== undefined)
+  )
+    throw new RangeError('Use a written meter with beatUnit');
+  const first = typeof beats === 'number' ? beats : beats?.length;
+  if (first !== undefined) range('beats', first, 1, 16);
+  const signatures =
+    timeSignature === undefined
+      ? (beatUnit ? 4 : (first ?? 4)) + '/4'
+      : timeSignature;
+  const values = typeof signatures === 'string' ? [signatures] : signatures;
+  if (!Array.isArray(values) || !values.length)
+    throw new RangeError('Expected at least one time signature');
+  const meters = Array.from(values, value => parseMeter(value, beatUnit));
+  if (alternateBeats !== undefined) {
+    const lengths =
+      typeof alternateBeats === 'number' ? [alternateBeats] : alternateBeats;
+    if (!Array.isArray(lengths) || !lengths.length)
+      throw new RangeError('Expected alternate bars');
+    for (const length of lengths) {
+      range('alternateBeats', length, 1, 16);
+      meters.push(parseMeter(length + '/4'));
+    }
+  }
+  if (beats !== undefined && typeof beats !== 'number')
+    applyPattern(meters[0]!, beats);
+  if (pattern !== undefined) {
+    if (!Array.isArray(pattern)) throw new TypeError('Expected a pattern');
+    const rows = Array.isArray(pattern[0]) ? pattern : [pattern];
+    if (rows.length !== meters.length)
+      throw new RangeError('Expected one pattern per bar');
+    meters.forEach((meter, i) => applyPattern(meter, rows[i]));
   }
   return meters;
 }
 
-export function resolveRhythm({
-  bpm = 120,
-  beats,
-  timeSignature,
-  beatUnit,
-  swing,
-  subdivision = swing === undefined ? 1 : 2,
-  alternateBeats,
-  crossBeats,
-  sound = 'sine',
-  volume = 1,
-  practice,
-}: MetronomeOptions): Rhythm {
+export function resolveRhythm(options: Settings): Rhythm {
+  let {
+    bpm = 120,
+    swing,
+    subdivision = swing === undefined ? 1 : 2,
+    crossBeats,
+    sound = 'sine',
+    volume = 1,
+    practice,
+    countInBars = 0,
+    durationBars,
+  } = options;
+  range('countInBars', countInBars, 0, 16);
+  if (durationBars !== undefined) range('durationBars', durationBars, 1, 10000);
   range('bpm', bpm, 20, 400, false);
   const offbeat =
     subdivision === 'swing' ? 0.6 : subdivision === 'shuffle' ? 2 / 3 : 0.5;
@@ -155,18 +186,7 @@ export function resolveRhythm({
   if (sound !== 'sine' && sound !== 'wood' && sound !== 'bell')
     throw new TypeError('Unknown click sound');
   range('volume', volume, 0, 1, false);
-  if (typeof beats === 'number') {
-    range('beats', beats, 1, 16);
-  } else if (beats !== undefined) {
-    if (!Array.isArray(beats))
-      throw new TypeError('Expected a beat count or pattern');
-    range('beats.length', beats.length, 1, 16);
-    for (const beat of beats) {
-      if (beat !== 'accent' && beat !== 'regular' && beat !== 'silent')
-        throw new TypeError('Invalid beat: ' + beat);
-    }
-  }
-  const meters = resolveMeters(timeSignature, beatUnit, beats, alternateBeats);
+  const meters = resolveMeters(options);
   if (practice !== undefined) {
     if (
       practice.playBars === undefined &&
@@ -193,10 +213,12 @@ export function resolveRhythm({
   return {
     bpm,
     ...meters[0]!,
+    countInBars,
+    durationBars: durationBars ?? Infinity,
     subdivision,
     offbeat: swing ?? offbeat,
     volume,
-    practice: practice && { ...practice },
+    practice,
     sound,
     crossBeats: crossBeats ?? 0,
     meters: meters.length > 1 ? meters : undefined,

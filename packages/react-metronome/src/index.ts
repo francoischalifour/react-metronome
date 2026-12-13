@@ -18,6 +18,24 @@ export type { MetronomeOptions, MetronomeSnapshot };
 export type UseMetronomeResult = MetronomeSnapshot &
   Pick<Metronome, 'start' | 'stop'>;
 
+// React renders describe the complete exercise. Reset any props removed since the last render.
+const defaults = {
+  bpm: undefined,
+  beats: undefined,
+  pattern: undefined,
+  subdivision: undefined,
+  swing: undefined,
+  timeSignature: undefined,
+  beatUnit: undefined,
+  alternateBeats: undefined,
+  crossBeats: undefined,
+  sound: undefined,
+  volume: undefined,
+  practice: undefined,
+  countInBars: undefined,
+  durationBars: undefined,
+} satisfies Record<keyof MetronomeOptions, undefined>;
+
 const useCommit = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /** Follow the current pulse. Update options during playback and call start() from a user gesture. */
@@ -31,11 +49,12 @@ export function useMetronome(
     if (mounted.current) player.start();
   }, [player]);
   useCommit(() => {
-    player.configure(options);
+    player.configure({ ...defaults, ...options });
   }, [
     player,
     options.bpm,
     options.beats,
+    options.pattern,
     options.subdivision,
     options.swing,
     options.timeSignature,
@@ -45,6 +64,8 @@ export function useMetronome(
     options.sound,
     options.volume,
     options.practice,
+    options.countInBars,
+    options.durationBars,
   ]);
   useCommit(() => {
     mounted.current = true;

@@ -26,6 +26,7 @@ interface Ramp {
 }
 
 type Without<T> = { [K in keyof T]?: never };
+
 interface Omissions {
   /** Probability of independently skipping each click, from 0 to 1. */
   omitProbability: number;
@@ -37,21 +38,33 @@ type Practice =
   | (Ramp & Without<Gaps> & Partial<Omissions>)
   | (Omissions & Without<Gaps & Ramp>);
 
+type Pattern = readonly Beat[];
+
 type MeterOptions =
   | {
       /** A written meter, additive grouping or full loop, e.g. ['4/4', '2+2+3/8']. */
-      timeSignature: string | readonly string[];
-      /** BPM counts dotted quarters in 6/8. Set 'eighth' to count in six. */
+      timeSignature?: string | readonly string[];
+      /** Note value counted by BPM. It must divide every bar into whole pulses. */
       beatUnit?: BeatUnit;
-      /** Override the first bar with one entry per BPM pulse. */
-      beats?: readonly Beat[];
+      /** One entry per pulse, or one pattern per bar in a sequence. */
+      pattern?: Pattern | readonly Pattern[];
+      beats?: never;
+      alternateBeats?: never;
+    }
+  | {
+      timeSignature?: string | readonly string[];
+      beatUnit?: BeatUnit;
+      pattern?: never;
+      /** @deprecated Use pattern for accents and rests. */
+      beats: Pattern;
       alternateBeats?: never;
     }
   | {
       timeSignature?: never;
       beatUnit?: never;
-      /** A pulse count accents beat one. A pattern sets each pulse explicitly. Defaults to 4. */
-      beats?: number | readonly Beat[];
+      pattern?: never;
+      /** @deprecated Use timeSignature for meter and pattern for accents. */
+      beats?: number | Pattern;
       /** @deprecated Pass the entire repeating sequence in timeSignature. */
       alternateBeats?: number | readonly number[];
     };
@@ -60,7 +73,7 @@ type MeterOptions =
 export type MetronomeOptions = MeterOptions & {
   /** Beats per minute, from 20 to 400. Defaults to 120. */
   bpm?: number;
-  /** Clicks per beat, including the beat itself. Defaults to 1, or 2 with swing. */
+  /** Clicks per beat, including the beat itself. Use 1–4. Defaults to 1, or 2 with swing. Named presets are legacy. */
   subdivision?: Subdivision | 'swing' | 'shuffle';
   /** First share of each pair, from 0.5 to 0.75. Use 2 / 3 for shuffle. */
   swing?: number;
@@ -70,9 +83,19 @@ export type MetronomeOptions = MeterOptions & {
   sound?: 'sine' | 'wood' | 'bell';
   /** Linear gain from 0 to 1. Defaults to 1. */
   volume?: number;
+  /** Full bars of audible pulses before bar one. Applied on start. */
+  countInBars?: number;
+  /** Number of exercise bars, including silent bars. Omit to loop. Applied on start. */
+  durationBars?: number;
   /** Combine gaps, tempo steps and random omissions. Omit for steady time. */
   practice?: Practice;
 };
+
+/** An omitted key leaves the setting alone. Explicit undefined restores its default. */
+type Patch<T> = T extends unknown
+  ? { [K in keyof T]?: T[K] | undefined }
+  : never;
+export type Changes = Patch<MetronomeOptions>;
 
 interface CurrentMeter {
   /** Current tempo, including training steps. */
@@ -88,8 +111,10 @@ interface CurrentMeter {
 }
 
 export interface Position extends CurrentMeter {
-  /** One-based bar number, including silent bars. */
+  /** One-based exercise bar, or zero during count-in. */
   readonly bar: number;
+  /** Count-in bars remaining, including this one. Zero during the exercise. */
+  readonly countInRemaining: number;
   /** One-based pulse within the current bar. */
   readonly beat: number;
   /** One-based click within the pulse. */
@@ -101,6 +126,7 @@ export interface Position extends CurrentMeter {
 export type Inactive =
   | { readonly status: 'stopped'; readonly error: null }
   | { readonly status: 'starting'; readonly error: null }
+  | { readonly status: 'completed'; readonly error: null }
   | { readonly status: 'error'; readonly error: Error };
 
 /** Read-only playback state. All three counters are zero outside playback. */
@@ -109,6 +135,7 @@ export type MetronomeSnapshot =
   | (CurrentMeter &
       Inactive & {
         readonly bar: 0;
+        readonly countInRemaining: 0;
         readonly beat: 0;
         readonly subBeat: 0;
         readonly isGap: false;
@@ -122,6 +149,6 @@ export interface Metronome {
   readonly stop: () => void;
   /** Read the current playback state without subscribing. */
   readonly getSnapshot: () => MetronomeSnapshot;
-  /** Replace the options, including during playback. Omitted settings return to defaults. */
-  readonly configure: (options: MetronomeOptions) => void;
+  /** Change selected settings. Use undefined to clear an option. Practice is replaced as a whole. */
+  readonly configure: (options: Changes) => void;
 }

@@ -10,17 +10,17 @@
 
 ## `createMetronome()`
 
-Import `createMetronome()` from `@francoischalifour/metronome` to use Web Audio without React. It returns a `Metronome`. Pass initial options and an optional callback that receives a read-only `MetronomeSnapshot` on playback changes. Read `getSnapshot()` at any time for the same state as the hook. Call `configure()` with a complete options object to replace the settings. Omitted options return to their defaults. Call `stop()` to release audio resources.
+Import `createMetronome()` from `@francoischalifour/metronome` to use Web Audio without React. It returns a `Metronome`. Pass initial options and an optional callback that receives a read-only `MetronomeSnapshot` on playback changes. Read `getSnapshot()` at any time for the same state as the hook. Call `configure({ bpm: 96 })` to change only the tempo. Omitted settings stay in place. Pass `undefined` to clear an option, for example `configure({ practice: undefined })`. Each supplied option replaces its whole value. Change a meter and its pattern together when their lengths differ. Invalid changes leave playback settings intact. Call `stop()` to release audio resources.
 
 ## `useMetronome()`
 
-`@francoischalifour/react-metronome` exports `useMetronome()`. Its `UseMetronomeResult` combines the snapshot with `start()` and `stop()`. The hook requires React 16.8 or later.
+`@francoischalifour/react-metronome` exports `useMetronome()`. Its `UseMetronomeResult` combines the snapshot with `start()` and `stop()`. Pass the complete exercise on each render. Removing a prop restores its default. The hook requires React 16.8 or later.
 
 ## Options
 
 Both packages accept the same optional settings and export `MetronomeOptions` and `MetronomeSnapshot`. Use `satisfies MetronomeOptions` when declaring a reusable exercise to preserve literal types.
 
-You can change any option during playback. Invalid numeric values throw a `RangeError` when supplied.
+You can change the rhythm, sound and training during playback. Count-in and bar limits apply on the next start. Invalid numeric values throw a `RangeError` when supplied.
 
 ### timeSignature
 
@@ -36,7 +36,9 @@ For grouped accents, write `'2+2+3/8'` to accent eighths 1, 3 and 5, or `'3+2+2/
 
 In `'6/8'`, `'9/8'`, `'12/8'` and `'15/8'`, BPM counts dotted quarters. At 60 BPM, a 6/8 bar lasts two seconds. Set `subdivision: 3` to hear every eighth without changing the bar duration. Set `beatUnit: 'eighth'` to count six pulses instead, making the same bar last six seconds at 60 BPM.
 
-Additive meters count the written note value. Without an override, each bar in a sequence uses its own default pulse. An explicit unit must fit every bar.
+Choose `'whole'`, `'half'`, `'dotted-quarter'`, `'quarter'`, `'eighth'`, `'sixteenth'` or `'thirty-second'`. In `'4/4'`, `'half'` gives two pulses per bar. For `['6/8', '3/4']`, `'eighth'` keeps six equal pulses in each bar. Without an override, each bar uses its own default.
+
+Every bar must contain 1 to 16 whole pulses. Group accents must land on pulses. For example, `'3/4'` cannot be counted in whole half notes.
 
 ### bpm
 
@@ -44,23 +46,21 @@ Additive meters count the written note value. Without an override, each bar in a
 
 The pulse in beats per minute, from `20` to `400`. Decimals are allowed.
 
-### beats
+### pattern
 
-> `number | readonly ('accent' | 'regular' | 'silent')[]` | optional
+> One array of `'accent'`, `'regular'` or `'silent'` values per bar | optional
 
-With `timeSignature`, supply one entry per BPM pulse to override the first bar’s accents. A numeric count is shorthand for a single quarter-note meter and cannot be combined with `timeSignature`.
+Supply one entry per BPM pulse. In a single bar of `'4/4'`, use `['silent', 'regular', 'silent', 'regular']` to hear only beats two and four. A silent pulse also mutes its subdivisions. By default, the first pulse of each written group is accented.
 
-A count accents beat one. A pattern sets the sound of each beat in order. Both accept 1 to 16 beats per bar. With the default sound, accents sound at 880 Hz and regular beats at 440 Hz. A silent beat also mutes its subdivisions.
+For a loop, pass one array per bar in order. With `timeSignature: ['2/4', '2/4']`, the pattern `[['accent', 'silent'], ['regular', 'accent']]` plays three clicks over four beats. Changes to pulse count take effect on the next downbeat.
 
-Changing the number of beats takes effect on the next downbeat. The current bar keeps its original pattern and subdivision until then.
-
-For compatibility, `alternateBeats` still accepts the lengths of subsequent bars after `beats`. Use `timeSignature` alone for new sequences.
+Existing exercises can still use `beats` for a count or first-bar pattern and `alternateBeats` for later bar lengths. Clear these before changing to `pattern`.
 
 ### subdivision
 
-> `1 | 2 | 3 | 4 | 'swing' | 'shuffle'` | defaults to `1`
+> `1 | 2 | 3 | 4` | defaults to `1`, or `2` with `swing`
 
-Integers from `1` to `4` divide each beat evenly. Both swing and shuffle play two clicks per beat. Swing places the second click 60% through the beat. Shuffle puts it two thirds through, on the last triplet subdivision.
+Integers from `1` to `4` divide each beat evenly. For compatibility, `'swing'` and `'shuffle'` still select two clicks with a swing value of `0.6` and `2 / 3` respectively.
 
 ### swing
 
@@ -79,6 +79,18 @@ Layer a higher voice over the beat pattern. It plays `2` to `16` evenly spaced c
 > `'sine' | 'wood' | 'bell'` | defaults to `'sine'`
 
 Choose a pure tone, a short wooden tick or a ringing bell for the main voice.
+
+### countInBars
+
+> Integer from `0` to `16` | defaults to `0`
+
+Count in with the first bar’s pulse and an accented downbeat. Rests, subdivisions, the second voice and training start with bar one.
+
+### durationBars
+
+> Integer from `1` to `10000` | defaults to continuous playback
+
+Stop automatically after this many exercise bars, including silent bars. With `countInBars: 1` and `durationBars: 8`, you hear one count-in and practice for eight bars. Natural completion releases audio and sets `status` to `'completed'`. Calling `stop()` during playback sets it to `'stopped'`. Each start begins a new session.
 
 ### practice
 
@@ -100,21 +112,22 @@ Gain from `0` (silent) to `1` (full amplitude). Clicks between beats play at hal
 
 ## Return value
 
-| Property        | Description                                                  |
-| --------------- | ------------------------------------------------------------ |
-| `status`        | `'stopped'`, `'starting'`, `'playing'`, or `'error'`.        |
-| `timeSignature` | Written meter of the current bar, including any grouping.    |
-| `beatUnit`      | Note value counted by BPM in this bar.                       |
-| `bar`           | Bar number, starting at `1` and including silent bars.       |
-| `bpm`           | Current tempo, including training steps.                     |
-| `beats`         | Ordered beat pattern in the current bar.                     |
-| `subdivision`   | Clicks per beat in the current bar.                          |
-| `isGap`         | Whether the current bar is a scheduled silent bar.           |
-| `beat`          | Beat in the bar, starting at `1`.                            |
-| `subBeat`       | Click within the beat, starting at `1`.                      |
-| `start()`       | Start on beat one. Call from a user gesture to unlock audio. |
-| `stop()`        | Cancel startup or stop playback.                             |
-| `error`         | The startup `Error`, or `null`.                              |
+| Property           | Description                                                          |
+| ------------------ | -------------------------------------------------------------------- |
+| `status`           | `'stopped'`, `'starting'`, `'playing'`, `'completed'` or `'error'`.  |
+| `timeSignature`    | Written meter of the current bar, including any grouping.            |
+| `beatUnit`         | Note value counted by BPM in this bar.                               |
+| `countInRemaining` | Count-in bars left, including the current one. Zero during practice. |
+| `bar`              | Exercise bar starting at `1`. Zero during count-in.                  |
+| `bpm`              | Current tempo, including training steps.                             |
+| `beats`            | Ordered beat pattern in the current bar.                             |
+| `subdivision`      | Clicks per beat in the current bar.                                  |
+| `isGap`            | Whether the current bar is a scheduled silent bar.                   |
+| `beat`             | Beat in the bar, starting at `1`.                                    |
+| `subBeat`          | Click within the beat, starting at `1`.                              |
+| `start()`          | Start on beat one. Call from a user gesture to unlock audio.         |
+| `stop()`           | Cancel startup or stop playback.                                     |
+| `error`            | The startup `Error`, or `null`.                                      |
 
 All three counters are `0` outside playback. The `start()` and `stop()` functions keep the same identity across renders.
 

@@ -66,8 +66,7 @@ expectType<typeof useExercise>(useMetronome);
 
 // @ts-expect-error The signature already specifies the number of pulses.
 createMetronome({ timeSignature: '6/8', beats: 6 });
-// @ts-expect-error A beat unit requires a written meter.
-player.configure({ beatUnit: 'eighth' });
+player.configure({ beatUnit: 'eighth', practice: undefined });
 // @ts-expect-error A sequence and legacy alternate bars cannot coexist.
 player.configure({ timeSignature: ['4/4', '3/4'], alternateBeats: 5 });
 // @ts-expect-error Only one through four clicks per beat are supported.
@@ -80,3 +79,22 @@ createMetronome({
   // @ts-expect-error Even with valid gaps a tempo ramp needs a target.
   practice: { playBars: 4, silentBars: 2, stepBpm: 5, everyBars: 6 },
 });
+
+const loop = {
+  timeSignature: ['4/4', '4/4'],
+  beatUnit: 'half',
+  pattern: [
+    ['accent', 'silent'],
+    ['regular', 'accent'],
+  ],
+  countInBars: 1,
+  durationBars: 8,
+} as const satisfies HookOptions;
+createMetronome(loop).configure({
+  pattern: undefined,
+  durationBars: undefined,
+});
+// @ts-expect-error Use one source of accents.
+createMetronome({ beats: 4, pattern: ['accent'] });
+// @ts-expect-error Invalid articulation in a later bar.
+player.configure({ pattern: [['regular'], ['loud']] });

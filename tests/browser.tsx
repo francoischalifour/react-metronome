@@ -1,3 +1,4 @@
+import { createMetronome } from '@francoischalifour/metronome';
 import {
   useMetronome,
   type MetronomeOptions,
@@ -58,7 +59,7 @@ function render(
   );
 }
 
-const app = { render, events, unmount: () => root.unmount() };
+const app = { createMetronome, render, events, unmount: () => root.unmount() };
 declare global {
   interface Window {
     app: typeof app;

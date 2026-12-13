@@ -18,6 +18,11 @@ test('renders on the server without audio and validates settings', () => {
   expect(renderToString(<Server />)).toBe('<b>stopped</b>');
   const invalidOptions: Record<string, unknown>[] = [
     { bpm: NaN },
+    { countInBars: -1 },
+    { durationBars: 0 },
+    { timeSignature: ['4/4', '3/4'], pattern: [['accent']] },
+    { timeSignature: ['1/4', '3/4'], pattern: [['accent'], ['regular']] },
+    { timeSignature: '3/4', beatUnit: 'half' },
     { bpm: 0 },
     { beats: 2.5 },
     { timeSignature: '3/5' },
@@ -48,13 +53,15 @@ test('renders on the server without audio and validates settings', () => {
   }
 });
 
-test('the core replaces options atomically without opening audio', async () => {
+test('the core patches options atomically without opening audio', async () => {
   const { createMetronome } = await import('@francoischalifour/metronome');
   const beats: ('accent' | 'silent')[] = ['accent', 'silent', 'silent'];
   const player = createMetronome({ bpm: 90, beats });
   beats[0] = 'silent';
   expect(player.getSnapshot().beats).toEqual(['accent', 'silent', 'silent']);
   player.configure({ bpm: 100 });
+  expect(player.getSnapshot().beats).toEqual(['accent', 'silent', 'silent']);
+  player.configure({ beats: undefined });
   expect(player.getSnapshot().beats).toHaveLength(4);
   expect(() => player.configure({ bpm: 500 })).toThrow(RangeError);
   expect(player.getSnapshot()).toMatchObject({ status: 'stopped', bpm: 100 });
@@ -771,5 +778,141 @@ test('a live timbre change preserves the next cross-rhythm attack', async () => 
   const clicks = await listen(page);
   expect(clicks).toHaveLength(4);
   expect(clicks[1]!.time).toBeCloseTo(1 / 3, 3);
+  await page.close();
+});
+
+test('tempo patches retain the pulse and pattern until explicitly cleared', async () => {
+  const { createMetronome } = await import('@francoischalifour/metronome');
+  const player = createMetronome({
+    timeSignature: '4/4',
+    beatUnit: 'half',
+    pattern: ['silent', 'accent'],
+    practice: { playBars: 1, silentBars: 1 },
+  });
+  player.configure({ bpm: 92 });
+  expect(player.getSnapshot()).toMatchObject({
+    bpm: 92,
+    timeSignature: '4/4',
+    beatUnit: 'half',
+    beats: ['silent', 'accent'],
+  });
+  expect(() => player.configure({ bpm: 80, timeSignature: '3/4' })).toThrow(
+    RangeError
+  );
+  player.configure({ beatUnit: undefined, pattern: undefined });
+  expect(player.getSnapshot()).toMatchObject({
+    bpm: 92,
+    beatUnit: 'quarter',
+    beats: ['accent', 'regular', 'regular', 'regular'],
+  });
+});
+
+test('counts eighths across compound and simple bars', async () => {
+  const page = await offlinePage(2.6);
+  await page.evaluate(() =>
+    window.app.render({
+      bpm: 300,
+      timeSignature: ['6/8', '3/4'],
+      beatUnit: 'eighth',
+    })
+  );
+  const clicks = await listen(page);
+  expect(clicks.map(c => Math.round(c.time * 5))).toEqual(
+    Array.from({ length: 13 }, (_, i) => i)
+  );
+  expect(
+    clicks.filter(c => c.hz > 660).map(c => Math.round(c.time * 5))
+  ).toEqual([0, 6, 12]);
+  await page.close();
+});
+
+test('counts in before distinct half-note patterns and ends after the final silent bar', async () => {
+  const page = await offlinePage(3);
+  await page.evaluate(() =>
+    window.app.render({
+      bpm: 240,
+      timeSignature: ['4/4', '4/4'],
+      beatUnit: 'half',
+      pattern: [
+        ['silent', 'regular'],
+        ['accent', 'silent'],
+      ],
+      countInBars: 1,
+      durationBars: 3,
+      practice: { playBars: 2, silentBars: 1 },
+    })
+  );
+  const clicks = await listen(page);
+  expect(clicks.map(c => Math.round(c.time * 4))).toEqual([0, 1, 3, 4]);
+  expect(
+    clicks.filter(c => c.hz > 660).map(c => Math.round(c.time * 4))
+  ).toEqual([0, 4]);
+  await page.close();
+});
+
+test('completes once, can restart and distinguishes cancellation from completion', async () => {
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: bundle, type: 'module' });
+  await page.evaluate(() =>
+    window.app.render({
+      bpm: 300,
+      timeSignature: '1/4',
+      countInBars: 1,
+      durationBars: 1,
+    })
+  );
+  await page.getByText('Start').click();
+  await page.waitForFunction(
+    () => window.app.events.includes('completed'),
+    undefined,
+    { timeout: 3000 }
+  );
+  await page.getByText('Start').click();
+  await page.getByText('Stop').click();
+  expect(
+    await page.evaluate(() =>
+      window.app.events
+        .filter(s => ['completed', 'stopped'].includes(s))
+        .slice(-2)
+    )
+  ).toEqual(['completed', 'stopped']);
+  await page.close();
+});
+
+test('patching only tempo preserves gap training and the bar limit', async () => {
+  const page = await offlinePage(2);
+  await page.evaluate(() => {
+    const player = window.app.createMetronome({
+      timeSignature: '2/4',
+      durationBars: 3,
+      practice: { playBars: 1, silentBars: 1 },
+    });
+    player.configure({ bpm: 240 });
+    player.start();
+    window.app.unmount();
+  });
+  const clicks = await listen(page);
+  expect(clicks.map(c => Math.round(c.time * 4))).toEqual([0, 1, 4, 5]);
+  await page.close();
+});
+
+test('removing React options resets the pulse, pattern, count-in and training', async () => {
+  const page = await offlinePage(1.35);
+  await page.evaluate(() => {
+    window.app.render({
+      timeSignature: '2/4',
+      beatUnit: 'half',
+      pattern: ['silent'],
+      countInBars: 1,
+      durationBars: 1,
+      practice: { omitProbability: 1 },
+    });
+    window.app.render({ bpm: 240 });
+  });
+  const clicks = await listen(page);
+  expect(clicks.map(c => Math.round(c.time * 4))).toEqual([0, 1, 2, 3, 4, 5]);
+  expect(
+    clicks.filter(c => c.hz > 660).map(c => Math.round(c.time * 4))
+  ).toEqual([0, 4]);
   await page.close();
 });

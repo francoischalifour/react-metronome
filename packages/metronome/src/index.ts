@@ -1,6 +1,7 @@
 import { play } from './audio';
-import { resolveRhythm, type Rhythm } from './rhythm';
+import { resolveRhythm, type Rhythm, type Settings } from './rhythm';
 import type {
+  Changes,
   Inactive,
   Metronome,
   MetronomeOptions,
@@ -13,12 +14,29 @@ type Playback = Inactive | Extract<MetronomeSnapshot, { status: 'playing' }>;
 
 const idle = { status: 'stopped', error: null } as const;
 
+// Only copy supplied values. A later tempo patch must not re-read mutable input.
+function copyOptions(options: Changes): Settings {
+  const copy: Settings = { ...options };
+  if (Array.isArray(copy.beats)) copy.beats = copy.beats.slice();
+  if (Array.isArray(copy.timeSignature))
+    copy.timeSignature = copy.timeSignature.slice();
+  if (Array.isArray(copy.alternateBeats))
+    copy.alternateBeats = copy.alternateBeats.slice();
+  if (Array.isArray(copy.pattern))
+    copy.pattern = copy.pattern.map(value =>
+      Array.isArray(value) ? value.slice() : value
+    );
+  if (copy.practice) copy.practice = { ...copy.practice };
+  return copy;
+}
+
 /** Create a Web Audio metronome. The optional callback receives playback and position changes. */
 export function createMetronome(
   options: MetronomeOptions = {},
   onChange?: (snapshot: MetronomeSnapshot) => void
 ): Metronome {
-  let rhythm = resolveRhythm(options);
+  let settings = copyOptions(options);
+  let rhythm = resolveRhythm(settings);
   let state: Playback = idle;
   let context: AudioContext | undefined;
   let loop: ReturnType<typeof play> | undefined;
@@ -61,10 +79,18 @@ export function createMetronome(
         .resume()
         .then(() => {
           if (context !== audio) return;
-          loop = play(audio, rhythm, position => {
-            clearTimeout(timeout);
-            publish({ status: 'playing', ...position, error: null });
-          });
+          loop = play(
+            audio,
+            rhythm,
+            position => {
+              clearTimeout(timeout);
+              publish({ status: 'playing', ...position, error: null });
+            },
+            () => {
+              release();
+              publish({ status: 'completed', error: null });
+            }
+          );
         })
         .catch(error => {
           if (context === audio) fail(error);
@@ -85,9 +111,11 @@ export function createMetronome(
     start,
     stop,
     getSnapshot,
-    configure(options: MetronomeOptions) {
+    configure(patch) {
+      const next = { ...settings, ...copyOptions(patch) };
       const previous = rhythm;
-      rhythm = resolveRhythm(options);
+      rhythm = resolveRhythm(next);
+      settings = next;
       loop?.update(rhythm);
       if (
         state.status !== 'playing' &&
@@ -111,6 +139,7 @@ function snapshot(state: Playback, rhythm: Rhythm): MetronomeSnapshot {
         beat: 0,
         subBeat: 0,
         bar: 0,
+        countInRemaining: 0,
         isGap: false,
         bpm: rhythm.bpm,
         beats: rhythm.beats,
