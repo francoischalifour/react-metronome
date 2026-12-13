@@ -28,6 +28,10 @@ Build the package, check types and formatting, lint, find unused code, and run t
 bun run check
 ```
 
+## Documentation
+
+Write functions and hooks with parentheses (`start()`, `useMetronome()`) and React components with angle brackets (`<TempoControls>`).
+
 ## Releases
 
 [Release Please](https://github.com/googleapis/release-please) opens a version and changelog PR from Conventional Commits on `main`. Use `feat(app)` or `fix(app)` for app-only changes. The release policy excludes the `app` and legacy `demo` scopes before calculating the library version.

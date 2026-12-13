@@ -1,6 +1,6 @@
 # React Metronome
 
-[Open the metronome](https://metronome.francoischalifour.com) to practice in your browser. The app uses [`useMetronome`](#usemetronome), a React hook powered by Web Audio.
+[Open the metronome](https://metronome.francoischalifour.com) to practice in your browser. The app uses [`useMetronome()`](#usemetronome), a React hook powered by Web Audio.
 
 <p align="center">
   <a href="https://metronome.francoischalifour.com">
@@ -8,13 +8,13 @@
   </a>
 </p>
 
-## useMetronome
+## `useMetronome()`
 
-`@francoischalifour/react-metronome` exports `useMetronome(options?)` and the `MetronomeOptions` type. The hook requires React 16.8 or later.
+`@francoischalifour/react-metronome` exports `useMetronome()` and the `MetronomeOptions` type. The hook requires React 16.8 or later.
 
 ## Options
 
-You can change any option during playback. Invalid numeric values throw a `RangeError` during render.
+The hook accepts an optional `MetronomeOptions` object. You can change any option during playback. Invalid numeric values throw a `RangeError` during render.
 
 ### tempo
 
