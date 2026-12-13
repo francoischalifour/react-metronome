@@ -1,5 +1,5 @@
 import { play } from './audio';
-import { resolveRhythm, samePattern, type Rhythm } from './rhythm';
+import { resolveRhythm, sameMeter, type Rhythm } from './rhythm';
 import type {
   Beat,
   Changes,
@@ -130,7 +130,7 @@ export function createMetronome(
             audio,
             rhythm,
             position => {
-              clearTimeout(timeout);
+              if (state.status === 'starting') clearTimeout(timeout);
               publish({ status: 'playing', ...position, error: null });
             },
             () => {
@@ -171,10 +171,8 @@ export function createMetronome(
       if (
         state.status !== 'playing' &&
         (previous.bpm !== rhythm.bpm ||
-          previous.timeSignature !== rhythm.timeSignature ||
-          previous.beatUnit !== rhythm.beatUnit ||
           previous.subdivision !== rhythm.subdivision ||
-          !samePattern(previous.pattern, rhythm.pattern))
+          !sameMeter(previous, rhythm))
       )
         onChange?.(getSnapshot());
     },

@@ -99,7 +99,15 @@ function parseMeter(signature: string, unit?: BeatUnit): Meter {
   return { timeSignature: signature, beatUnit, pattern };
 }
 
-export function samePattern(a: readonly Beat[], b: readonly Beat[]) {
+export function sameMeter(a: Meter, b: Meter) {
+  return (
+    a.timeSignature === b.timeSignature &&
+    a.beatUnit === b.beatUnit &&
+    samePattern(a.pattern, b.pattern)
+  );
+}
+
+function samePattern(a: readonly Beat[], b: readonly Beat[]) {
   return (
     a.length === b.length &&
     a.every((beat, i) => {

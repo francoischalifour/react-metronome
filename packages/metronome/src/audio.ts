@@ -1,4 +1,4 @@
-import { samePattern, samePractice, type Rhythm } from './rhythm';
+import { sameMeter, samePractice, type Rhythm } from './rhythm';
 import type { Position } from './types';
 
 // One section loops until the next meter change, gap or tempo step.
@@ -382,15 +382,10 @@ export function play(
         output.gain.setTargetAtTime(next.volume, context.currentTime, 0.003);
       const sameMode = samePractice(prev.practice, next.practice);
       if (
-        samePattern(next.pattern, prev.pattern) &&
-        next.timeSignature === prev.timeSignature &&
-        next.beatUnit === prev.beatUnit &&
+        sameMeter(next, prev) &&
         next.meters?.length === prev.meters?.length &&
         !next.meters?.some(
-          (meter, i) =>
-            meter.timeSignature !== prev.meters?.[i]?.timeSignature ||
-            meter.beatUnit !== prev.meters?.[i]?.beatUnit ||
-            !samePattern(meter.pattern, prev.meters![i]!.pattern)
+          (meter, i) => i > 0 && !sameMeter(meter, prev.meters![i]!)
         ) &&
         next.sound === prev.sound &&
         next.polyrhythm === prev.polyrhythm &&
