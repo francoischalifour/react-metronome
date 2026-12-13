@@ -38,3 +38,8 @@ files.set('sw.js', worker.outputs[0]!);
 for (const [path, file] of files) {
   await Bun.write(join(outdir, path), file);
 }
+// Link previews fetch the image directly, so the offline cache skips it.
+await Bun.write(
+  join(outdir, 'og.png'),
+  Bun.file(join(import.meta.dir, 'og.png'))
+);
