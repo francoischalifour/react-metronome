@@ -1,6 +1,6 @@
 {
   "name": "@francoischalifour/metronome",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A Web Audio metronome with time signatures, swing and practice exercises",
   "license": "MIT",
   "author": {
