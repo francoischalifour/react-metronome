@@ -137,4 +137,4 @@ All three counters are `0` outside playback. The `start()` and `stop()` function
 
 ## License
 
-[MIT](./LICENSE) © François Chalifour
+MIT © [François Chalifour](https://francoischalifour.com)
