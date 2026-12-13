@@ -1,4 +1,5 @@
-import type { useMetronome } from '../src/index';
+import type { useMetronome } from '@francoischalifour/react-metronome';
+
 import type { Pattern } from './sessions';
 
 interface DisplayProps {

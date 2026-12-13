@@ -1,5 +1,5 @@
 {
-  "name": "react-metronome-release-automation",
+  "name": "metronome-release-automation",
   "private": true,
   "type": "module",
   "scripts": {

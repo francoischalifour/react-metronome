@@ -27,7 +27,7 @@ async function proposals(
   const github = {
     repository: {
       owner: 'francoischalifour',
-      repo: 'react-metronome',
+      repo: 'metronome',
       defaultBranch: 'main',
     },
     getFileJson: async path =>
@@ -60,23 +60,31 @@ test('app changes alone never release the library', async () => {
 test('a library fix bumps the patch version and omits app changes', async () => {
   const [pr] = await proposals([
     ...appChanges,
-    commit('fix: preserve timing', 'src/audio.ts'),
+    commit('fix: preserve timing', 'packages/metronome/src/audio.ts'),
   ]);
   const version = '0.1.1';
   assert.equal(pr.version.toString(), version);
-  const update = pr.updates.find(update => update.path === 'package.json');
-  assert.equal(
-    JSON.parse(update.updater.updateContent(await read('package.json')))
-      .version,
-    version
-  );
+  for (const path of [
+    'package.json',
+    'packages/metronome/package.json',
+    'packages/react-metronome/package.json',
+  ]) {
+    const update = pr.updates.find(update => update.path === path);
+    assert.equal(
+      JSON.parse(update.updater.updateContent(await read(path))).version,
+      version
+    );
+  }
   assert.match(pr.body.toString(), /preserve timing/);
   assert.doesNotMatch(pr.body.toString(), /tempo dial|spacing|remove buttons/);
 });
 
 test('the first release starts at 0.1.0 and breaking changes bump the minor before 1.0', async () => {
   const changes = [
-    commit('feat!: replace the component with a hook', 'src/index.ts'),
+    commit(
+      'feat!: replace the component with a hook',
+      'packages/react-metronome/src/index.ts'
+    ),
   ];
   for (const [options, expected] of [
     [{ firstRelease: true }, '0.1.0'],

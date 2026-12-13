@@ -1,19 +1,32 @@
 import { play, type Position } from './audio';
-import type { Rhythm } from './rhythm';
+import { resolveRhythm, type MetronomeOptions, type Rhythm } from './rhythm';
+export type { MetronomeOptions } from './rhythm';
 
-export type Playback =
+type Playback =
   | { status: 'stopped' | 'starting'; error: null }
   | ({ status: 'playing'; error: null } & Position)
   | { status: 'error'; error: Error };
 
-export const idle = { status: 'stopped', error: null } as const;
+const idle = { status: 'stopped', error: null } as const;
 
-export function createPlayer(publish: (state: Playback) => void) {
-  let rhythm: Rhythm;
+export type MetronomeSnapshot = Playback & Position;
+
+export function createMetronome(
+  options: MetronomeOptions = {},
+  onChange?: (snapshot: MetronomeSnapshot) => void
+) {
+  let rhythm = resolveRhythm(options);
+  let state: Playback = idle;
   let context: AudioContext | undefined;
   let loop: ReturnType<typeof play> | undefined;
   let timeout: ReturnType<typeof setTimeout>;
-  let mounted = false;
+  function getSnapshot() {
+    return snapshot(state, rhythm);
+  }
+  function publish(next: Playback) {
+    state = next;
+    onChange?.(getSnapshot());
+  }
 
   function release() {
     clearTimeout(timeout);
@@ -33,7 +46,7 @@ export function createPlayer(publish: (state: Playback) => void) {
   }
 
   function start() {
-    if (!mounted || context) return;
+    if (context) return;
     try {
       const audio = new AudioContext();
       context = audio;
@@ -68,19 +81,25 @@ export function createPlayer(publish: (state: Playback) => void) {
   return {
     start,
     stop,
-    configure(next: Rhythm) {
-      mounted = true;
-      rhythm = next;
-      loop?.update(next);
-    },
-    dispose() {
-      mounted = false;
-      stop();
+    getSnapshot,
+    /** Replace all options. Omitted settings return to their defaults. */
+    configure(options: MetronomeOptions) {
+      const previous = rhythm;
+      rhythm = resolveRhythm(options);
+      loop?.update(rhythm);
+      if (
+        state.status !== 'playing' &&
+        (previous.bpm !== rhythm.bpm ||
+          previous.subdivision !== rhythm.subdivision ||
+          previous.beats.length !== rhythm.beats.length ||
+          previous.beats.some((beat, i) => beat !== rhythm.beats[i]))
+      )
+        onChange?.(getSnapshot());
     },
   };
 }
 
-export function snapshot(state: Playback, rhythm: Rhythm): Playback & Position {
+function snapshot(state: Playback, rhythm: Rhythm): Playback & Position {
   return state.status === 'playing'
     ? state
     : {

@@ -1,6 +1,8 @@
+import {
+  createMetronome,
+  type MetronomeOptions,
+} from '@francoischalifour/metronome';
 import { useCallback, useEffect, useState } from 'react';
-
-import { resolveRhythm, type MetronomeOptions } from '../src/rhythm';
 export type Pattern = Exclude<MetronomeOptions['beats'], number | undefined>;
 
 export function bar(length: number): Pattern {
@@ -130,7 +132,7 @@ const initial: Settings = {
 
 export function valid(settings: Settings) {
   try {
-    resolveRhythm({ ...settings, volume: settings.volume / 100 });
+    createMetronome({ ...settings, volume: settings.volume / 100 });
     return (
       Array.isArray(settings.beats) &&
       settings.beats.length <= 12 &&

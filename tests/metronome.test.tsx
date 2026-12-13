@@ -43,8 +43,7 @@ test('renders on the server without audio and validates settings', () => {
 });
 
 test('the core replaces options atomically without opening audio', async () => {
-  const { createMetronome } =
-    await import('@francoischalifour/react-metronome/core');
+  const { createMetronome } = await import('@francoischalifour/metronome');
   const player = createMetronome({ bpm: 90, beats: 3 });
   expect(player.getSnapshot().beats).toHaveLength(3);
   player.configure({ bpm: 100 });
@@ -186,7 +185,7 @@ test('the standalone core reports playback and releases it on stop', async () =>
         body: '<button>Play</button>',
       });
     return route.fulfill({
-      path: 'dist' + path,
+      path: 'packages/metronome/dist' + path,
       contentType: 'text/javascript',
     });
   });
@@ -194,7 +193,7 @@ test('the standalone core reports playback and releases it on stop', async () =>
   await page.addScriptTag({
     type: 'module',
     content: `
-    import {createMetronome} from '/core.mjs';
+    import {createMetronome} from '/index.mjs';
     const button = document.querySelector('button');
     const player = createMetronome({bpm: 120}, state => {
       button.textContent = state.status === 'playing' ? 'Stop' : state.status;

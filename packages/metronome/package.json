@@ -1,0 +1,40 @@
+{
+  "name": "@francoischalifour/metronome",
+  "version": "0.0.0",
+  "description": "A Web Audio metronome with time signatures, swing and practice exercises",
+  "license": "MIT",
+  "author": {
+    "name": "Francois Chalifour",
+    "email": "francois.chalifour@gmail.com",
+    "url": "https://francoischalifour.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/francoischalifour/metronome",
+    "directory": "packages/metronome"
+  },
+  "homepage": "https://github.com/francoischalifour/metronome#readme",
+  "bugs": {
+    "url": "https://github.com/francoischalifour/metronome/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts"
+}

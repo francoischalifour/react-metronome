@@ -3,8 +3,10 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@francoischalifour/react-metronome",
+      "name": "metronome",
       "devDependencies": {
+        "@francoischalifour/metronome": "workspace:*",
+        "@francoischalifour/react-metronome": "workspace:*",
         "@types/bun": "1.4.3",
         "@types/react": "19.3.0",
         "@types/react-dom": "19.3.0",
@@ -19,6 +21,17 @@
         "typescript": "7.0.2",
         "vitest": "4.1.12",
       },
+    },
+    "packages/metronome": {
+      "name": "@francoischalifour/metronome",
+      "version": "0.0.0",
+    },
+    "packages/react-metronome": {
+      "name": "@francoischalifour/react-metronome",
+      "version": "0.0.0",
+      "dependencies": {
+        "@francoischalifour/metronome": "workspace:*",
+      },
       "peerDependencies": {
         "react": ">=16.8",
       },
@@ -30,6 +43,10 @@
     "@emnapi/runtime": ["@emnapi/runtime@1.11.2", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-kyOl3X0DuTiT1h2ft8r2fYO8JYtU9a9Xis/zBSiGArNaagCOWx90N1k2wxp18czFDH+OgcWGb5ZP/XMt3dcyPA=="],
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@1.2.2", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA=="],
+
+    "@francoischalifour/metronome": ["@francoischalifour/metronome@workspace:packages/metronome"],
+
+    "@francoischalifour/react-metronome": ["@francoischalifour/react-metronome@workspace:packages/react-metronome"],
 
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],
 

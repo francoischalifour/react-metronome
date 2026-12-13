@@ -5,7 +5,7 @@
   "arrowParens": "avoid",
   "printWidth": 80,
   "ignorePatterns": [
-    "dist/**",
+    "**/dist/**",
     "app-dist/**",
     "bun.lock",
     "node_modules/**",

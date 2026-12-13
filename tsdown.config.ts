@@ -1,10 +1,15 @@
-import { defineConfig } from 'tsdown';
+import { defineConfig, type UserConfig } from 'tsdown';
 
-export default defineConfig({
-  entry: ['./src/index.ts', './src/core.ts'],
-  format: ['esm', 'cjs'],
-  dts: true,
-  clean: true,
-  banner: { js: "'use client';" },
-  outputOptions: { exports: 'named' },
-});
+export default defineConfig(
+  ['metronome', 'react-metronome'].map((name): UserConfig => ({
+    name: name === 'metronome' ? 'engine' : 'react',
+    entry: [`./packages/${name}/src/index.ts`],
+    outDir: `./packages/${name}/dist`,
+    format: ['esm', 'cjs'],
+    dts: true,
+    clean: true,
+    banner: name === 'react-metronome' ? { js: "'use client';" } : undefined,
+    deps: { neverBundle: ['react', '@francoischalifour/metronome'] },
+    outputOptions: { exports: 'named' },
+  }))
+);

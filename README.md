@@ -1,20 +1,20 @@
-# React Metronome
+# Metronome
 
-[Open the metronome](https://metronome.francoischalifour.com) to practice in your browser. The app uses [`useMetronome()`](#usemetronome), a React hook powered by Web Audio.
+[Open the metronome](https://metronome.francoischalifour.com) to practice in your browser. Use the Web Audio engine directly or through its React hook.
 
 <p align="center">
   <a href="https://metronome.francoischalifour.com">
-    <img src="https://github.com/user-attachments/assets/7240c9fd-40f0-4d32-9b8b-cf8833feefce" alt="Open React Metronome, shown playing at 140 BPM on beat three" width="60%">
+    <img src="https://github.com/user-attachments/assets/7240c9fd-40f0-4d32-9b8b-cf8833feefce" alt="Open Metronome, shown playing at 140 BPM on beat three" width="60%">
   </a>
 </p>
+
+## `createMetronome()`
+
+Import `createMetronome()` from `@francoischalifour/metronome` to use Web Audio without React. Pass initial options and an optional callback for playback changes. Read `getSnapshot()` at any time for the same state as the hook. Call `configure()` with a complete options object to replace the settings. Omitted options return to their defaults. Call `stop()` to release audio resources.
 
 ## `useMetronome()`
 
 `@francoischalifour/react-metronome` exports `useMetronome()` and the `MetronomeOptions` type. The hook requires React 16.8 or later.
-
-## `createMetronome()`
-
-Import `createMetronome()` from `@francoischalifour/react-metronome/core` to use Web Audio without React. Pass initial options and an optional callback for playback changes. Read `getSnapshot()` at any time for the same state as the hook. Call `configure()` with a complete options object to replace the settings. Omitted options return to their defaults. Call `stop()` to release audio resources.
 
 ## Options
 

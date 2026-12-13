@@ -1,7 +1,7 @@
+import { useMetronome } from '@francoischalifour/react-metronome';
 import { StrictMode, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { useMetronome } from '../src/index';
 import { Display } from './Display';
 import { Practice } from './Practice';
 import { RhythmSelect } from './RhythmSelect';
@@ -112,7 +112,7 @@ function App() {
   return (
     <>
       <main>
-        <h1 className="sr-only">React Metronome</h1>
+        <h1 className="sr-only">Metronome</h1>
         <Display
           beats={playingBeats}
           pending={(alternate ?? beats.length) !== playingBeats.length}
@@ -223,7 +223,7 @@ function App() {
           tap={tap}
           adjust={adjust}
         />
-        <a href="https://github.com/francoischalifour/react-metronome">
+        <a href="https://github.com/francoischalifour/metronome">
           {/* GitHub mark from Primer Octicons (MIT) */}
           <svg
             aria-hidden="true"

@@ -6,6 +6,20 @@
   "include-component-in-tag": false,
   "include-v-in-tag": false,
   "include-v-in-release-name": false,
-  "packages": { ".": {} },
-  "bootstrap-sha": "89fd04be96091553ef88f4b04178a7fbbff18aad"
+  "packages": {
+    ".": {}
+  },
+  "bootstrap-sha": "89fd04be96091553ef88f4b04178a7fbbff18aad",
+  "extra-files": [
+    {
+      "type": "json",
+      "path": "packages/metronome/package.json",
+      "jsonpath": "$.version"
+    },
+    {
+      "type": "json",
+      "path": "packages/react-metronome/package.json",
+      "jsonpath": "$.version"
+    }
+  ]
 }

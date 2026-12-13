@@ -41,7 +41,11 @@ jobs:
           npm test
       - name: Save verified package
         if: inputs.ref != ''
-        run: npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+        run: |
+          for package in packages/metronome packages/react-metronome; do
+            cp README.md LICENSE "$package/"
+            (cd "$package" && bun pm pack --ignore-scripts --destination "$RUNNER_TEMP")
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.ref != ''
         with:

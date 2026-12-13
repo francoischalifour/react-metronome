@@ -1,66 +1,22 @@
 {
-  "name": "@francoischalifour/react-metronome",
+  "name": "metronome",
   "version": "0.0.0",
-  "description": "React primitives for building metronomes",
-  "license": "MIT",
-  "author": {
-    "name": "Francois Chalifour",
-    "email": "francois.chalifour@gmail.com",
-    "url": "https://francoischalifour.com"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/francoischalifour/react-metronome"
-  },
-  "homepage": "https://github.com/francoischalifour/react-metronome#readme",
-  "bugs": {
-    "url": "https://github.com/francoischalifour/react-metronome/issues"
-  },
   "type": "module",
-  "sideEffects": false,
-  "files": [
-    "dist"
+  "private": true,
+  "workspaces": [
+    "packages/*"
   ],
-  "exports": {
-    ".": {
-      "import": {
-        "types": "./dist/index.d.mts",
-        "default": "./dist/index.mjs"
-      },
-      "require": {
-        "types": "./dist/index.d.cts",
-        "default": "./dist/index.cjs"
-      }
-    },
-    "./core": {
-      "import": {
-        "types": "./dist/core.d.mts",
-        "default": "./dist/core.mjs"
-      },
-      "require": {
-        "types": "./dist/core.d.cts",
-        "default": "./dist/core.cjs"
-      }
-    }
-  },
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.mjs",
-  "types": "./dist/index.d.mts",
   "scripts": {
-    "build": "tsdown",
+    "build": "tsdown -F engine && tsdown -F react",
     "build:app": "bun demo/build.ts",
-    "dev": "bun demo/index.html",
+    "dev": "bun run build && bun demo/index.html",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint --type-aware src demo tests",
+    "lint": "oxlint --type-aware packages/*/src demo tests",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "test": "bun run build && vitest run",
     "knip": "knip",
-    "check": "bun run build && bun run typecheck && bun run lint && bun run format:check && bun run knip && vitest run",
-    "prepack": "bun run build"
-  },
-  "peerDependencies": {
-    "react": ">=16.8"
+    "check": "bun run build && bun run typecheck && bun run lint && bun run format:check && bun run knip && vitest run"
   },
   "devDependencies": {
     "@types/bun": "1.4.3",
@@ -75,24 +31,32 @@
     "react-dom": "19.3.1",
     "tsdown": "0.23.1",
     "typescript": "7.0.2",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "@francoischalifour/metronome": "workspace:*",
+    "@francoischalifour/react-metronome": "workspace:*"
   },
   "packageManager": "bun@1.4.4",
   "knip": {
-    "entry": [
-      "demo/main.tsx",
-      "tests/**/*.test.ts*",
-      "tests/browser.tsx"
-    ],
-    "project": [
-      "src/**/*.ts",
-      "demo/**/*.ts*",
-      "tests/**/*.ts*"
-    ]
-  },
-  "peerDependenciesMeta": {
-    "react": {
-      "optional": true
+    "workspaces": {
+      ".": {
+        "entry": [
+          "demo/main.tsx",
+          "tests/**/*.test.ts*",
+          "tests/browser.tsx"
+        ],
+        "project": [
+          "demo/**/*.ts*",
+          "tests/**/*.ts*"
+        ]
+      },
+      "packages/*": {
+        "entry": [
+          "src/index.ts"
+        ],
+        "project": [
+          "src/**/*.ts"
+        ]
+      }
     }
   }
 }
