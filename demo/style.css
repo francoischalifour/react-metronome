@@ -401,13 +401,9 @@ select {
 }
 
 @container (width < 435px) {
-  .beat-count {
-    display: none;
-  }
+  .beat-count,
   .subdivision::before {
-    inset: -6px 0 auto auto;
-    width: 26px;
-    height: 21px;
+    display: none;
   }
   .menu select {
     padding-inline: 10px 24px;
