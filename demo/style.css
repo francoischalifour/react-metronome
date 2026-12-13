@@ -37,7 +37,6 @@ main {
   width: min(560px, 100% - 32px);
   margin: 32px auto 16px;
   padding: clamp(16px, 5vw, 32px);
-  padding-top: 24px;
 }
 .sr-only {
   position: absolute;
@@ -48,7 +47,6 @@ main {
   white-space: nowrap;
 }
 footer,
-h1,
 a,
 button,
 section,
@@ -59,12 +57,6 @@ dialog label,
 dl div {
   display: flex;
   align-items: center;
-}
-h1 {
-  font-size: 19px;
-  letter-spacing: -0.04em;
-  margin: 0 0 20px;
-  gap: 10px;
 }
 footer {
   justify-content: center;
@@ -621,9 +613,6 @@ dialog button {
     justify-content: space-between;
     padding: clamp(14px, 4dvh, 36px) 5vw 16px;
   }
-  h1 {
-    margin-bottom: 12px;
-  }
   .display {
     padding-block: clamp(16px, 10dvh - 42px, 44px);
   }
@@ -671,17 +660,13 @@ dialog button {
 @media (max-height: 540px) and (min-width: 560px) {
   main {
     width: min(100%, 960px);
-    align-content: space-between;
     display: grid;
+    grid-template-rows: 1fr auto;
     grid-template-columns: minmax(0, 1fr) minmax(276px, 1fr);
     column-gap: clamp(16px, 3vw, 24px);
-    row-gap: 12px;
-    padding: 12px;
+    row-gap: clamp(16px, 6dvh, 32px);
+    padding: clamp(12px, 4dvh, 24px);
     --gap: 12px;
-  }
-  h1 {
-    grid-column: span 2;
-    margin-bottom: 0;
   }
   .display {
     padding: clamp(10px, 2vw, 16px);
@@ -700,7 +685,7 @@ dialog button {
   }
   .settings {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 1;
   }
   .settings label,
   .accent {

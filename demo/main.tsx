@@ -65,17 +65,7 @@ function App() {
   return (
     <>
       <main>
-        <h1>
-          <svg aria-hidden="true" width="22" height="20" viewBox="0 0 25 22">
-            <path
-              stroke="currentColor"
-              strokeWidth="4"
-              d="M2 21V1m7 20V9m7 12V9m7 12V9"
-            />
-          </svg>
-          React Metronome
-        </h1>
-
+        <h1 className="sr-only">React Metronome</h1>
         <Display
           tempo={tempo}
           beats={beats}
