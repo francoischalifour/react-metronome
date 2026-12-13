@@ -121,7 +121,7 @@ function App() {
             {status === 'starting' ? 'Cancel' : active ? 'Stop' : 'Play'}
           </button>
           <button
-            className="key"
+            className="key tap"
             onPointerDown={event => {
               if (event.isPrimary && event.button === 0) tap();
             }}

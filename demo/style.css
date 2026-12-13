@@ -687,12 +687,20 @@
     box-shadow: var(--depth);
   }
   .actions {
+    grid-template-columns: 1fr minmax(116px, 36%);
+    font-size: 17px;
     border-top: 1px solid #ccc;
     padding-top: 24px;
     margin-top: 18px;
     & button {
       height: 64px;
-      font-size: 17px;
+    }
+    & .tap {
+      font-size: 0.875em;
+      gap: 6px;
+      & svg {
+        width: 18px;
+      }
     }
   }
   .play {
@@ -827,10 +835,10 @@
     }
     .actions button {
       height: clamp(56px, 8dvh, 72px);
-      font-size: 15px;
       gap: 6px;
     }
     .actions {
+      font-size: 16px;
       margin-top: 12px;
       padding-top: 18px;
     }
@@ -872,13 +880,13 @@
       margin-top: 0;
     }
     .actions {
+      font-size: 16px;
       border: 0;
       padding: 0;
       margin: 0;
     }
     .actions button {
       height: 48px;
-      font-size: 15px;
     }
     [role='alert'] {
       grid-column: span 2;
