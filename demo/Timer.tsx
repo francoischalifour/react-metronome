@@ -27,7 +27,10 @@ export function Timer({
   stop: () => void;
   elapsedRef: RefObject<number>;
 }) {
-  const [elapsed, setElapsed] = useState(0);
+  const [{ elapsed, complete }, setClock] = useState({
+    elapsed: 0,
+    complete: false,
+  });
   useImperativeHandle(elapsedRef, () => elapsed, [elapsed]);
   const started = useRef(0);
   useEffect(() => {
@@ -42,17 +45,16 @@ export function Timer({
       const ms = performance.now() - started.current;
       const seconds = Math.floor(ms / 1000);
       if (minutes && seconds >= minutes * 60) {
-        setElapsed(minutes * 60);
+        setClock({ elapsed: minutes * 60, complete: true });
         stop();
         return;
       }
-      setElapsed(seconds);
+      setClock({ elapsed: seconds, complete: false });
       timer = setTimeout(tick, 1000 - (ms % 1000));
     }
     timer = setTimeout(tick, 0);
     return () => clearTimeout(timer);
   }, [playing, minutes, stop]);
-  const complete = !playing && minutes > 0 && elapsed === minutes * 60;
   const remaining = minutes > 0 && (playing || !elapsed);
   return (
     <time

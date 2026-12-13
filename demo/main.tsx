@@ -101,6 +101,11 @@ function App() {
           }
           clock={
             <Timer
+              key={
+                status === 'starting' || countInRemaining
+                  ? 'preparing'
+                  : 'practice'
+              }
               elapsedRef={elapsedRef}
               playing={status === 'playing' && !countInRemaining}
               minutes={minutes}

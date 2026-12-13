@@ -602,9 +602,15 @@ test('a timed practice stops at one minute and can be restarted', async () => {
   await page.clock.fastForward(61000);
   await play.waitFor();
   expect(await page.getByRole('timer').textContent()).toContain('Done');
+  await page.getByRole('button', { name: /Practice/ }).click();
+  await page.getByRole('tab', { name: 'Session' }).click();
+  await page.getByRole('combobox', { name: 'Count-in' }).selectOption('1');
+  await page.getByRole('button', { name: 'Done' }).click();
   await play.click();
-  await page.getByRole('button', { name: 'Stop' }).waitFor();
-  await page.getByText('01:00').waitFor();
+  await page.getByText('Count in · 1').waitFor({ timeout: 1500 });
+  expect(
+    await page.getByRole('timer', { name: 'Remaining time' }).textContent()
+  ).toBe('01:00');
   await page.close();
 });
 
