@@ -91,8 +91,8 @@ export function Shortcuts({ toggle, stop, tap, adjust }: ShortcutsProps) {
       >
         <svg
           aria-hidden="true"
-          width="22"
-          height="16"
+          width="18"
+          height="14"
           viewBox="0 0 22 16"
           fill="none"
           stroke="currentColor"
@@ -102,6 +102,7 @@ export function Shortcuts({ toggle, stop, tap, adjust }: ShortcutsProps) {
           <path d="M4 5h14M4 8h14" strokeDasharray="2 2" />
           <path d="M7 11h8" />
         </svg>
+        <span>Shortcuts</span>
       </button>
       <dialog ref={guide} aria-labelledby="guide-title" onClose={restoreFocus}>
         <h2 id="guide-title">Keyboard shortcuts</h2>

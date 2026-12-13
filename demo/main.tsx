@@ -133,6 +133,7 @@ function App() {
         <label className="menu">
           Beats per bar
           <select
+            className="beats"
             value={beats}
             onChange={e => setBeats(Number(e.target.value))}
           >

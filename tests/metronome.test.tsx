@@ -348,16 +348,25 @@ test('waits for queued audio before applying a faster visual tempo', async () =>
   await page.close();
 });
 
-test('playground shortcuts respect focus, native controls and the shortcut preference', async () => {
-  const page = await browser.newPage();
-  page.setDefaultTimeout(1500);
-  await page.setContent('<div id="root"></div>');
+async function openPlayground(page: Page) {
+  await page.setContent(
+    '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div>'
+  );
+  await page.addStyleTag({
+    path: fileURLToPath(new URL('../demo/style.css', import.meta.url)),
+  });
   await page.addScriptTag({
     content: buildBrowserScript('../demo/main.tsx'),
     type: 'module',
   });
+  await page.getByRole('button', { name: 'Play' }).waitFor();
+}
+
+test('playground shortcuts respect focus, native controls and the shortcut preference', async () => {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(1500);
+  await openPlayground(page);
   const tempo = page.getByRole('slider', { name: /Tempo/ });
-  await tempo.waitFor();
   await page.keyboard.press('Shift+ArrowUp');
   await page.keyboard.press('ArrowDown');
   expect(await tempo.inputValue()).toBe('129');
@@ -407,5 +416,37 @@ test('playground shortcuts respect focus, native controls and the shortcut prefe
   );
   await page.keyboard.press('ArrowDown');
   expect(await tempo.inputValue()).toBe('300');
+  await page.close();
+});
+
+test('touch playback and settings survive rotation on a small phone', async () => {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 320, height: 568 },
+  });
+  await openPlayground(page);
+  const subdivision = page.getByRole('combobox', { name: 'Subdivision' });
+  expect(
+    await subdivision.evaluate(el => getComputedStyle(el).appearance)
+  ).not.toBe('base-select');
+  await subdivision.selectOption('4');
+  await page.getByRole('button', { name: 'Play' }).tap();
+  const stop = page.getByRole('button', { name: 'Stop' });
+  await stop.waitFor();
+  await page.setViewportSize({ width: 568, height: 320 });
+  expect(await subdivision.inputValue()).toBe('4');
+  expect(
+    await stop.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return (
+        rect.bottom <= innerHeight &&
+        rect.right <= innerWidth &&
+        rect.height >= 44
+      );
+    })
+  ).toBe(true);
+  await stop.tap();
+  await page.getByRole('button', { name: 'Play' }).waitFor();
   await page.close();
 });
