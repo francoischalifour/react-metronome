@@ -305,3 +305,20 @@ test('practice switches from silent bars to a tempo ladder and resets on stop', 
   expect(await tempo.inputValue()).toBe('120');
   await page.close();
 }, 10000);
+
+test('touch playback requests media audio on devices with an audio session', async () => {
+  const page = await browser.newPage({ isMobile: true, hasTouch: true });
+  // Chromium lacks the system audio session exposed by mobile Safari.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'audioSession', {
+      value: { type: 'auto' },
+    });
+  });
+  await openApp(page);
+  await page.getByRole('button', { name: 'Play' }).tap();
+  await page.getByText('Beat 2 / 4', { exact: true }).waitFor();
+  expect(
+    await page.evaluate(() => Reflect.get(navigator, 'audioSession').type)
+  ).toBe('playback');
+  await page.close();
+});

@@ -36,7 +36,15 @@ function App() {
   });
   const tempo = practice && 'stepBpm' in practice ? playingBpm : bpm;
   const active = status === 'playing' || status === 'starting';
-  const toggle = active ? stop : start;
+  function toggle() {
+    if (active) return stop();
+    // iOS can silence ambient Web Audio even while the clock is running.
+    const { audioSession } = navigator as Navigator & {
+      audioSession?: { type: string };
+    };
+    if (audioSession) audioSession.type = 'playback';
+    start();
+  }
   const { tapping, tap } = useTapTempo(changeTempo);
 
   function changeTempo(value: number) {
