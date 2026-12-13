@@ -62,6 +62,13 @@ const fields = {
     ],
   },
   subdivision: { enum: [1, 2, 3, 4, 'swing', 'shuffle'] },
+  swing: {
+    type: 'number',
+    minimum: 0.5,
+    maximum: 0.75,
+    description:
+      'First share of each pair. Use 0.5 for straight or 2/3 for shuffle. Requires 2 or 4 clicks per beat.',
+  },
   sound: { enum: ['sine', 'wood', 'bell'] },
   polyrhythm: {
     enum: ['off', ...ratios],
@@ -69,8 +76,12 @@ const fields = {
       'High clicks : main beats. Selecting a ratio sets the base pattern.',
   },
   alternateBeats: {
-    ...integer(0, 12),
-    description: 'Even bar length, zero disables alternating bars.',
+    oneOf: [
+      integer(0, 12),
+      { type: 'array', minItems: 1, items: integer(1, 12) },
+    ],
+    description:
+      'Lengths after the first bar, then repeat. For 4,4,3,5 set beats to 4 and alternateBeats to [4,3,5]. Zero disables.',
   },
   minutes: {
     enum: durations,
@@ -83,33 +94,33 @@ const fields = {
   },
   practice: {
     description:
-      'Choose gaps, tempo steps, random omissions or null for steady.',
+      'Replace training. Combine both gap fields, all three tempo fields and/or random omissions. Use null for steady.',
     oneOf: [
       { type: 'null' },
-      object({ playBars: { enum: bars }, silentBars: { enum: bars } }, [
-        'playBars',
-        'silentBars',
-      ]),
-      object(
-        {
+      {
+        ...object({
+          playBars: { enum: bars },
+          silentBars: { enum: bars },
           everyBars: { enum: bars },
           stepBpm: { enum: steps },
           targetBpm: integer(30, 300),
-        },
-        ['everyBars', 'stepBpm', 'targetBpm']
-      ),
-      object(
-        {
           omitProbability: {
             type: 'number',
             minimum: 0.05,
             maximum: 0.95,
             multipleOf: 0.05,
           },
+        }),
+        minProperties: 1,
+        dependentRequired: {
+          playBars: ['silentBars'],
+          silentBars: ['playBars'],
+          everyBars: ['stepBpm', 'targetBpm'],
+          stepBpm: ['everyBars', 'targetBpm'],
+          targetBpm: ['everyBars', 'stepBpm'],
         },
-        ['omitProbability']
-      ),
-    ],
+      },
+    ] as const,
   },
 };
 const named = object(
@@ -183,35 +194,34 @@ function isPractice(
     targetBpm,
     omitProbability,
   } = value as Input;
-  switch (Object.keys(value).length) {
-    case 1:
-      return (
-        typeof omitProbability === 'number' &&
+  const keys = Object.keys(value);
+  return (
+    keys.length > 0 &&
+    keys.every(key =>
+      Object.hasOwn(fields.practice.oneOf[1].properties, key)
+    ) &&
+    (omitProbability === undefined ||
+      (typeof omitProbability === 'number' &&
         omitProbability >= 0.05 &&
         omitProbability <= 0.95 &&
-        Number.isInteger(omitProbability * 20)
-      );
-    case 2:
-      return (
-        typeof playBars === 'number' &&
+        Number.isInteger(omitProbability * 20))) &&
+    ((playBars === undefined && silentBars === undefined) ||
+      (typeof playBars === 'number' &&
         bars.includes(playBars) &&
         typeof silentBars === 'number' &&
-        bars.includes(silentBars)
-      );
-    case 3:
-      return (
-        typeof stepBpm === 'number' &&
+        bars.includes(silentBars))) &&
+    ((stepBpm === undefined &&
+      everyBars === undefined &&
+      targetBpm === undefined) ||
+      (typeof stepBpm === 'number' &&
         steps.includes(stepBpm) &&
         typeof everyBars === 'number' &&
         bars.includes(everyBars) &&
         typeof targetBpm === 'number' &&
         Number.isInteger(targetBpm) &&
         targetBpm >= 30 &&
-        targetBpm <= 300
-      );
-    default:
-      return false;
-  }
+        targetBpm <= 300))
+  );
 }
 
 function configure(session: Controls['session'], input: Input) {
@@ -268,11 +278,14 @@ function configure(session: Controls['session'], input: Input) {
   }
   if (alternateBeats !== undefined) {
     check(
-      typeof alternateBeats === 'number' &&
+      (typeof alternateBeats === 'number' &&
         Number.isInteger(alternateBeats) &&
         alternateBeats >= 0 &&
-        alternateBeats <= 12,
-      'Expected alternateBeats from 0 to 12.'
+        alternateBeats <= 12) ||
+        (Array.isArray(alternateBeats) &&
+          alternateBeats.length > 0 &&
+          alternateBeats.every(n => Number.isInteger(n) && n >= 1 && n <= 12)),
+      'Expected alternate bar lengths from 1 to 12, or zero to disable.'
     );
     next.alternateBeats = alternateBeats || undefined;
     if (alternateBeats) next.crossBeats = undefined;
@@ -284,6 +297,18 @@ function configure(session: Controls['session'], input: Input) {
     );
     next.practice = practice ?? undefined;
   }
+  if (
+    patch.subdivision !== undefined &&
+    patch.subdivision !== 2 &&
+    patch.subdivision !== 4
+  )
+    next.swing = undefined;
+  if (
+    patch.swing !== undefined &&
+    patch.subdivision === undefined &&
+    next.subdivision !== 4
+  )
+    next.subdivision = 2;
   Object.assign(next, patch);
   check(
     valid(next) && durations.includes(next.minutes),

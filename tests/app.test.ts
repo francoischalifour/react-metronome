@@ -283,7 +283,7 @@ test('the production app is installable and plays offline', async () => {
     await page.close();
   }
 });
-test('practice switches from silent bars to a tempo ladder and resets on stop', async () => {
+test('practice combines silent bars with a tempo ladder and resets on stop', async () => {
   const page = await browser.newPage({
     isMobile: true,
     hasTouch: true,
@@ -409,7 +409,17 @@ test('recalls a saved exercise independently from the last used settings', async
   await page.getByLabel('Preset name').fill('Warmup');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('tab', { name: 'Rhythm' }).click();
-  await menu('Alternate bar').selectOption('5');
+  await menu('Alternate bar').selectOption('sequence');
+  const sequence = page.getByRole('textbox', { name: 'Meter sequence' });
+  await sequence.fill('4 4 0 5');
+  const apply = page.getByRole('button', { name: 'Apply' });
+  expect(await apply.isDisabled()).toBe(true);
+  await sequence.fill('4 4 3 5');
+  await apply.click();
+  await menu('Feel').selectOption('swing');
+  await page
+    .getByRole('slider', { name: 'Swing percentage' })
+    .press('ArrowRight');
   await menu('Sound').selectOption('wood');
   await page.reload();
   await page.getByRole('button', { name: 'Play' }).waitFor();
@@ -417,7 +427,10 @@ test('recalls a saved exercise independently from the last used settings', async
   await page.getByRole('tab', { name: 'Rhythm' }).click();
   expect(await light.isChecked()).toBe(false);
   expect(await menu('Sound').inputValue()).toBe('wood');
-  expect(await menu('Alternate bar').inputValue()).toBe('5');
+  expect(await sequence.inputValue()).toBe('4 4 3 5');
+  expect(
+    await page.getByRole('slider', { name: 'Swing percentage' }).inputValue()
+  ).toBe('61');
   await page.getByRole('tab', { name: 'Session' }).click();
   await page.getByRole('button', { name: /^Warmup/ }).click();
   await page.getByRole('tab', { name: 'Rhythm' }).click();
@@ -425,7 +438,7 @@ test('recalls a saved exercise independently from the last used settings', async
   expect(await menu('Polyrhythm').inputValue()).toBe('4:3');
   expect(await menu('Feel').inputValue()).toBe('shuffle');
   await page.getByRole('tab', { name: 'Training' }).click();
-  expect(await page.getByRole('radio', { name: 'Random' }).isChecked()).toBe(
+  expect(await page.getByRole('checkbox', { name: 'Random' }).isChecked()).toBe(
     true
   );
   await page.getByRole('tab', { name: 'Session' }).click();
@@ -535,6 +548,26 @@ test('WebMCP and the instrument share one exercise and transport', async () => {
       beats: ['regular', 'accent'],
       polyrhythm: '3:2',
     });
+    const exercise = {
+      alternateBeats: [4, 3, 5],
+      subdivision: 4,
+      swing: 0.6,
+      practice: {
+        playBars: 4,
+        silentBars: 2,
+        everyBars: 6,
+        stepBpm: 5,
+        targetBpm: 140,
+        omitProbability: 0.1,
+      },
+    };
+    await run('configure_metronome', { beats: 4, ...exercise });
+    await expect(
+      run('configure_metronome', {
+        practice: { playBars: 4, silentBars: 2, stepBpm: 5 },
+      })
+    ).rejects.toThrow();
+    expect((await run('get_metronome')).settings).toMatchObject(exercise);
     await run('load_preset', { name: 'Three over two' });
     expect(await tempo.inputValue()).toBe('96');
     await run('control_playback', { action: 'start' });
