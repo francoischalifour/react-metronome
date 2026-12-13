@@ -107,7 +107,7 @@ function TempoButton({
 
   return (
     <button
-      className="key"
+      className={increase ? 'key increase' : 'key decrease'}
       aria-label={increase ? 'Increase tempo' : 'Decrease tempo'}
       aria-disabled={disabled}
       title="Hold to repeat. Shift or Command adjusts by 10 BPM."

@@ -1265,17 +1265,49 @@
     }
   }
   @media (width < 560px) {
+    /* Status on top, then the dial and beats, with every tempo control in thumb reach. */
     main {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
+      display: grid;
+      grid-template:
+        'info info info' auto
+        'dial dial dial' minmax(0, 1fr)
+        'meter meter meter' auto
+        'decrease tap increase' auto
+        'settings settings settings' auto
+        'play play play' auto
+        / 56px minmax(0, 1fr) 56px;
+      column-gap: 12px;
       padding: clamp(14px, 4dvh, 36px) 5vw 16px;
     }
+    .display,
+    .tempo {
+      display: contents;
+    }
+    .info {
+      grid-area: info;
+    }
     .dial {
-      width: min(calc(100% - 118px), 34dvh, 320px);
+      grid-area: dial;
+      place-self: center;
+      margin-block: 12px;
+      width: min(100% - 40px, 34dvh, 320px);
+    }
+    .meter {
+      grid-area: meter;
     }
     .pulses {
       --cell-height: 40px;
+    }
+    .tempo button {
+      width: 56px;
+      height: 56px;
+      margin-top: clamp(8px, 3dvh, 24px);
+    }
+    .decrease {
+      grid-area: decrease;
+    }
+    .increase {
+      grid-area: increase;
     }
 
     .display,
@@ -1285,21 +1317,16 @@
     .practice legend {
       font-size: clamp(11px, 3.2vw, 12px);
     }
-    .tempo {
-      flex: 1;
-      margin-block: 10px 14px;
-    }
     .actions {
       display: contents;
       & .tap {
-        align-self: center;
-        width: clamp(128px, 40vw, 180px);
-        height: clamp(44px, 6dvh, 52px);
+        grid-area: tap;
+        height: 56px;
         border-radius: 999px;
-        margin-block: 0 clamp(16px, 20dvh - 100px, 92px);
+        margin-top: clamp(8px, 3dvh, 24px);
       }
       & .accent {
-        order: 2;
+        grid-area: play;
         height: clamp(72px, 12dvh, 108px);
         margin-top: clamp(16px, 3.5dvh, 32px);
         font-size: 22px;
@@ -1311,10 +1338,24 @@
       }
     }
     .settings {
-      order: 1;
+      grid-area: settings;
+      margin-top: clamp(16px, 4dvh, 36px);
     }
     [role='alert'] {
-      order: 3;
+      grid-column: 1 / -1;
+    }
+    @media (height < 720px) {
+      .dial {
+        width: min(100% - 40px, 27dvh);
+        margin-block: 8px;
+      }
+      .pulses {
+        --cell-height: 32px;
+      }
+      .tempo button,
+      .actions .tap {
+        margin-top: 8px;
+      }
     }
   }
   @media (height <= 540px) and (width >= 560px) {
