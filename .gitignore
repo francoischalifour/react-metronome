@@ -15,3 +15,6 @@ yarn-error.log*
 # lock files
 package-lock.json
 yarn.lock
+
+# Cloudflare build output
+/.cloudflare

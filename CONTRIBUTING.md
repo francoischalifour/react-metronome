@@ -22,6 +22,12 @@ bun run build:app
 
 Serve `app-dist/` at the root of an HTTPS origin or on localhost. The production build caches the app after the first online visit. Close all open windows of the app to activate a downloaded update. The development server skips offline caching.
 
+## Deploy the app
+
+After checks pass on `main`, GitHub Actions deploys the tested `app-dist/` to the `react-metronome` Cloudflare Worker. Pull requests and npm releases do not run the deployment job. Rerun **Check** on `main` to retry a deployment.
+
+The GitHub `production` environment is restricted to `main`. Set `CLOUDFLARE_ACCOUNT_ID` as an environment variable and `CLOUDFLARE_API_TOKEN` as an environment secret with Workers Scripts edit access for the target account. Custom domains stay configured in Cloudflare.
+
 ## Check your changes
 
 Install Chromium once for the Web Audio tests.
