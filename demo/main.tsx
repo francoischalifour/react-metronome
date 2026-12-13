@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { Display } from './Display';
 import { Practice } from './Practice';
 import { Subdivision, TimeSignature } from './RhythmSelect';
-import { useSessions, meterSettings, cycle } from './sessions';
+import { useSessions, meterSettings, editBeat } from './sessions';
 import { Shortcuts } from './Shortcuts';
 import { TempoControls, clampTempo } from './TempoControls';
 import { Timer } from './Timer';
@@ -17,7 +17,9 @@ function App() {
   const { settings, change } = session;
   const {
     bpm,
-    beats,
+    pattern,
+    countInBars,
+    durationBars,
     subdivision,
     swing,
     volume,
@@ -43,9 +45,12 @@ function App() {
     subdivision: playingSubdivision,
     isGap,
     bar: barNumber,
+    countInRemaining,
   } = useMetronome({
     bpm,
-    beats,
+    pattern,
+    countInBars,
+    durationBars,
     subdivision,
     swing,
     volume: volume / 100,
@@ -86,6 +91,7 @@ function App() {
       error: error?.message,
       bpm: playingBpm,
       bar: barNumber,
+      countInRemaining,
       beat,
       subBeat,
       beats: playingBeats,
@@ -123,19 +129,19 @@ function App() {
           beats={playingBeats}
           pending={
             expected !== playingSignature ||
-            (!index && beats.length !== playingBeats.length)
+            pattern[index]?.length !== playingBeats.length
           }
-          alternate={index !== 0}
+          countInRemaining={countInRemaining}
           clock={
             <Timer
               elapsedRef={elapsedRef}
-              playing={status === 'playing'}
+              playing={status === 'playing' && !countInRemaining}
               minutes={minutes}
               stop={stop}
             />
           }
           isGap={isGap}
-          onBeat={index => change({ beats: cycle(beats, index) })}
+          onBeat={beat => change(editBeat(pattern, index, beat))}
           subdivision={playingSubdivision}
           beat={beat}
           subBeat={subBeat}
@@ -159,7 +165,7 @@ function App() {
             onChange={value => change(meterSettings(value))}
           />
           <Subdivision
-            value={typeof subdivision === 'number' ? subdivision : 2}
+            value={subdivision}
             onChange={value =>
               change({
                 subdivision: value,

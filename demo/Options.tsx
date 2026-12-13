@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 
 import {
   meterSettings,
   durations,
+  beatUnits,
+  countIns,
+  sessionLengths,
   ratios,
   polyrhythm,
   type Settings,
@@ -15,16 +18,25 @@ export function RhythmOptions({
   downbeatLight,
   setDownbeatLight,
 }: ReturnType<typeof useSessions>) {
-  const { beats, subdivision, sound, crossBeats, timeSignature, beatUnit } =
-    settings;
-  const swing =
-    settings.swing ??
-    (subdivision === 'swing' ? 0.6 : subdivision === 'shuffle' ? 2 / 3 : 0.5);
+  const beats = settings.pattern[0]!;
+  const { subdivision, sound, crossBeats, timeSignature, beatUnit } = settings;
+  const swing = settings.swing ?? 0.5;
   const feel =
     swing === 0.5 ? 'straight' : swing === 2 / 3 ? 'shuffle' : 'swing';
   const signatures =
     typeof timeSignature === 'string' ? [timeSignature] : timeSignature;
-  const compound = signatures.every(s => /^(6|9|12|15)\/8$/.test(s));
+  const units = useMemo(
+    () =>
+      beatUnits.filter(unit => {
+        try {
+          meterSettings(timeSignature, unit);
+          return true;
+        } catch {
+          return false;
+        }
+      }),
+    [timeSignature]
+  );
   const layers = crossBeats ? crossBeats + ':' + beats.length : 'off';
   return (
     <>
@@ -81,26 +93,24 @@ export function RhythmOptions({
             ))}
           </select>
         </label>
-        {compound && (
-          <label className="menu">
-            BPM counts
-            <select
-              className="key"
-              value={beatUnit ?? 'dotted-quarter'}
-              onChange={event =>
-                change(
-                  meterSettings(
-                    timeSignature,
-                    event.target.value === 'eighth' ? 'eighth' : undefined
-                  )
-                )
-              }
-            >
-              <option value="dotted-quarter">Dotted quarter</option>
-              <option value="eighth">Eighth</option>
-            </select>
-          </label>
-        )}
+        <label className="menu">
+          BPM counts
+          <select
+            className="key"
+            value={beatUnit ?? ''}
+            onChange={event => {
+              const unit = units.find(value => value === event.target.value);
+              change(meterSettings(timeSignature, unit));
+            }}
+          >
+            <option value="">Auto</option>
+            {units.map(unit => (
+              <option key={unit} value={unit}>
+                {unit[0]!.toUpperCase() + unit.slice(1).replace('-', ' ')}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       {crossBeats && (
         <div aria-hidden="true" className="voices">
@@ -229,25 +239,63 @@ export function Sessions({
   );
   return (
     <>
-      <label className="menu durations">
-        Practice timer
-        <select
-          className="key"
-          value={settings.minutes}
-          onChange={e => change({ minutes: Number(e.target.value) })}
-        >
-          <option value="0">Elapsed time</option>
-          {durations.slice(1).map(n => (
-            <option key={n} value={n}>
-              {n} min
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="practice-settings">
+        <label className="menu">
+          Count-in
+          <select
+            className="key"
+            value={settings.countInBars ?? 0}
+            onChange={e => change({ countInBars: Number(e.target.value) })}
+          >
+            {countIns.map(n => (
+              <option key={n} value={n}>
+                {n === 0 ? 'Off' : n === 1 ? '1 bar' : n + ' bars'}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="menu durations">
+          Practice timer
+          <select
+            className="key"
+            value={
+              settings.durationBars
+                ? 'bars-' + settings.durationBars
+                : settings.minutes
+            }
+            onChange={e => {
+              const value = e.target.value;
+              change(
+                value.startsWith('bars-')
+                  ? { durationBars: Number(value.slice(5)), minutes: 0 }
+                  : { minutes: Number(value), durationBars: undefined }
+              );
+            }}
+          >
+            <option value="0">Elapsed time</option>
+            <optgroup label="Bars">
+              {sessionLengths.map(n => (
+                <option key={n} value={'bars-' + n}>
+                  {n} {n === 1 ? 'bar' : 'bars'}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Minutes">
+              {durations.slice(1).map(n => (
+                <option key={n} value={n}>
+                  {n} min
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </label>
+      </div>
       <p>
-        {settings.minutes
-          ? 'Playback stops when time runs out. Each start resets the timer.'
-          : 'Each start begins a new session.'}
+        {settings.durationBars || settings.countInBars
+          ? 'The count-in plays before practice. Bar settings apply on the next start.'
+          : settings.minutes
+            ? 'Playback stops when time runs out. Each start resets the timer.'
+            : 'Each start begins a new session.'}
       </p>
       <form
         className="save"

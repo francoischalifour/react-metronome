@@ -687,7 +687,32 @@ test('WebMCP and the instrument share one exercise and transport', async () => {
       beatUnit: 'eighth',
     });
     expect((await run('get_metronome')).settings.beats).toHaveLength(6);
-    await run('configure_metronome', exercise);
+    const pair = {
+      timeSignature: ['4/4', '4/4'],
+      beatUnit: 'half',
+      pattern: [
+        ['silent', 'regular'],
+        ['accent', 'silent'],
+      ],
+      countInBars: 1,
+      durationBars: 4,
+    };
+    await run('configure_metronome', pair);
+    await run('configure_metronome', { bpm: 110 });
+    expect((await run('get_metronome')).settings).toMatchObject({
+      ...pair,
+      bpm: 110,
+      minutes: 0,
+    });
+    await expect(
+      run('configure_metronome', { pattern: [['accent']] })
+    ).rejects.toThrow();
+    expect((await run('get_metronome')).settings).toMatchObject(pair);
+    await run('configure_metronome', {
+      ...exercise,
+      countInBars: 0,
+      durationBars: null,
+    });
     await expect(
       run('configure_metronome', {
         practice: { playBars: 4, silentBars: 2, stepBpm: 5 },
@@ -714,3 +739,45 @@ test('WebMCP and the instrument share one exercise and transport', async () => {
     await agent.close();
   }
 }, 15000);
+
+test('edits the second of two identical bars and completes the saved exercise after a count-in', async () => {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  await openApp(page);
+  const practice = page.getByRole('button', { name: /Practice/ });
+  function menu(name: string) {
+    return page.getByRole('combobox', { name, exact: true });
+  }
+  await practice.tap();
+  await page.getByRole('tab', { name: 'Rhythm' }).tap();
+  await page.getByRole('textbox', { name: 'Time signatures' }).fill('4/4 4/4');
+  await page.getByRole('button', { name: 'Apply' }).tap();
+  await menu('BPM counts').selectOption('half');
+  await page.getByRole('tab', { name: 'Training' }).tap();
+  await menu('Edit bar').selectOption('1');
+  function first(beat: string) {
+    return page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Beat 1, ' + beat });
+  }
+  await first('accent').tap();
+  await page.getByRole('tab', { name: 'Session' }).tap();
+  await menu('Count-in').selectOption('1');
+  await menu('Practice timer').selectOption('bars-2');
+  await page.reload();
+  await practice.tap();
+  expect(await first('accent').isVisible()).toBe(true);
+  await menu('Edit bar').selectOption('1');
+  expect(await first('silent').isVisible()).toBe(true);
+  await page.getByRole('button', { name: 'Done' }).tap();
+  await page.getByRole('button', { name: 'Play' }).tap();
+  await page.getByText('Count in · 1').waitFor({ timeout: 1500 });
+  await page.getByText('completed', { exact: true }).waitFor({ timeout: 4500 });
+  expect(await page.getByRole('button', { name: 'Play' }).isVisible()).toBe(
+    true
+  );
+  await page.close();
+}, 10000);

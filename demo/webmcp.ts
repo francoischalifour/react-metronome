@@ -3,6 +3,10 @@ import { flushSync } from 'react-dom';
 
 import {
   bar,
+  beatUnits,
+  countIns,
+  sessionLengths,
+  type Pattern,
   meterSettings,
   bars,
   durations,
@@ -28,7 +32,8 @@ interface Controls {
     isGap: boolean;
     timeSignature: string;
     beatUnit: string;
-    beats: Settings['beats'];
+    beats: Pattern;
+    countInRemaining: number;
     subdivision: number;
     error?: string;
   };
@@ -44,12 +49,32 @@ function object(properties: Input, required: string[] = []) {
 function integer(minimum: number, maximum: number) {
   return { type: 'integer', minimum, maximum };
 }
+const rowSchema = {
+  type: 'array',
+  minItems: 1,
+  maxItems: 16,
+  items: { enum: ['accent', 'regular', 'silent'] },
+};
 const fields = {
+  countInBars: {
+    enum: countIns,
+    description: 'Audible bars before each start.',
+  },
+  durationBars: {
+    enum: [null, ...sessionLengths],
+    description:
+      'Exercise bars after count-in. Use null to loop. Replaces minutes.',
+  },
   bpm: integer(30, 300),
   volume: { ...integer(0, 100), description: 'Percentage' },
   pattern: {
-    enum: patterns.map(p => p.name),
-    description: 'Load a built-in exercise. Resets layers and subdivision.',
+    oneOf: [
+      rowSchema,
+      { type: 'array', minItems: 1, items: rowSchema },
+      { enum: patterns.map(p => p.name) },
+    ],
+    description:
+      'One entry per pulse, or one pattern per bar. A preset name loads the whole rhythm.',
   },
   beats: {
     description:
@@ -87,13 +112,14 @@ const fields = {
       'One meter (6/8), a grouping (2+2+3/8), or a complete loop like ["4/4","4/4","3/4","5/4"]. Replaces the base pattern.',
   },
   beatUnit: {
-    enum: ['dotted-quarter', 'eighth'],
+    enum: [null, ...beatUnits],
     description:
-      'Compound eighth meters such as 6/8 default to dotted quarters. Choose eighth to count each eighth note.',
+      'Pulse counted by BPM across all bars. Use null for automatic.',
   },
   minutes: {
     enum: durations,
-    description: 'Countdown from first click. Zero shows elapsed time.',
+    description:
+      'Minutes after count-in. Zero shows elapsed time. Replaces durationBars.',
   },
   shortcuts: { type: 'boolean' },
   downbeatLight: {
@@ -237,6 +263,7 @@ function configure(session: Controls['session'], input: Input) {
     pattern,
     beats,
     polyrhythm: ratio,
+    durationBars,
     timeSignature,
     beatUnit,
     practice,
@@ -252,7 +279,10 @@ function configure(session: Controls['session'], input: Input) {
   );
   const next = { ...session.settings };
   if (timeSignature !== undefined || beatUnit !== undefined) {
-    check(!layered && pattern === undefined, 'Choose one base rhythm.');
+    check(
+      !layered && (pattern === undefined || Array.isArray(pattern)),
+      'Choose one base rhythm.'
+    );
     const meter =
       timeSignature === undefined ? next.timeSignature : timeSignature;
     check(
@@ -260,15 +290,13 @@ function configure(session: Controls['session'], input: Input) {
         (Array.isArray(meter) && meter.every(s => typeof s === 'string')),
       'Expected a time signature or sequence.'
     );
-    check(
-      beatUnit === undefined ||
-        beatUnit === 'eighth' ||
-        beatUnit === 'dotted-quarter',
-      'Unknown beat unit.'
-    );
-    Object.assign(next, meterSettings(meter, beatUnit));
+    const unit = beatUnits.find(value => value === beatUnit);
+    check(beatUnit == null || unit, 'Unknown beat unit.');
+    Object.assign(next, meterSettings(meter, unit));
   }
-  if (pattern !== undefined) {
+  if (Array.isArray(pattern)) {
+    next.pattern = Array.isArray(pattern[0]) ? pattern : [pattern];
+  } else if (pattern !== undefined) {
     const selected = patterns.find(p => p.name === pattern);
     check(selected, 'Unknown pattern.');
     Object.assign(next, patternSettings(selected));
@@ -281,30 +309,32 @@ function configure(session: Controls['session'], input: Input) {
     Object.assign(next, polyrhythm(ratio));
   }
   if (beats !== undefined) {
-    const baseLength = next.beats.length;
+    const baseLength = next.pattern[0]!.length;
+    let first: Pattern;
     if (typeof beats === 'number') {
       check(
         Number.isInteger(beats) && beats >= 1 && beats <= 12,
         'Expected 1 to 12 beats.'
       );
-      next.beats = bar(beats);
+      first = bar(beats);
     } else {
       check(Array.isArray(beats), 'Expected a beat count or array.');
-      next.beats = beats;
+      first = beats;
     }
     check(
-      !layered || next.beats.length === baseLength,
+      !layered || first.length === baseLength,
       'Beat count must match the polyrhythm base.'
     );
     if (!layered) next.crossBeats = undefined;
-    if (next.beats.length !== baseLength) {
+    if (first.length !== baseLength) {
       check(
         timeSignature === undefined && beatUnit === undefined,
         'Beat pattern must match the meter.'
       );
-      next.timeSignature = next.beats.length + '/4';
+      next.timeSignature = first.length + '/4';
       next.beatUnit = undefined;
-    }
+      next.pattern = [first];
+    } else next.pattern = [first, ...next.pattern.slice(1)];
   }
   if (practice !== undefined) {
     check(
@@ -325,6 +355,21 @@ function configure(session: Controls['session'], input: Input) {
     next.subdivision !== 4
   )
     next.subdivision = 2;
+  if (durationBars !== undefined) {
+    check(
+      durationBars === null ||
+        (typeof durationBars === 'number' &&
+          sessionLengths.includes(durationBars)),
+      'Invalid bar limit.'
+    );
+    check(!durationBars || !patch.minutes, 'Choose bars or minutes.');
+    next.durationBars = durationBars ?? undefined;
+    if (durationBars) next.minutes = 0;
+  } else if (patch.minutes !== undefined) next.durationBars = undefined;
+  if (patch.subdivision === 'swing' || patch.subdivision === 'shuffle') {
+    patch.swing ??= patch.subdivision === 'swing' ? 0.6 : 2 / 3;
+    patch.subdivision = 2;
+  }
   Object.assign(next, patch);
   check(
     valid(next) && durations.includes(next.minutes),
@@ -359,7 +404,7 @@ function apply(tool: Tool, input: Input, current: Controls) {
       if (input.action === 'stop') return stop();
       if (input.action === 'tap') return tap();
       check(input.action === 'start', 'Expected start, stop or tap.');
-      if (playback.status === 'stopped' || playback.status === 'error')
+      if (playback.status !== 'starting' && playback.status !== 'playing')
         toggle();
       return;
     default: {
@@ -411,8 +456,9 @@ export function useWebMCP(controls: Controls) {
             return {
               settings: {
                 ...base,
+                beats: base.pattern[0],
                 polyrhythm: crossBeats
-                  ? crossBeats + ':' + base.beats.length
+                  ? crossBeats + ':' + base.pattern[0]!.length
                   : 'off',
               },
               shortcuts,

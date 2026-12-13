@@ -1,15 +1,16 @@
 import {
   createMetronome,
   type MetronomeOptions,
+  type MetronomeSnapshot,
 } from '@francoischalifour/metronome';
 import { useCallback, useEffect, useState } from 'react';
-export type Pattern = Exclude<MetronomeOptions['beats'], number | undefined>;
+export type Pattern = MetronomeSnapshot['beats'];
 
 export function bar(length: number): Pattern {
   return Array.from({ length }, (_, i) => (i === 0 ? 'accent' : 'regular'));
 }
 
-export function cycle(pattern: Pattern, index: number): Pattern {
+function cycle(pattern: Pattern, index: number): Pattern {
   return pattern.map((beat, i) =>
     i !== index
       ? beat
@@ -23,8 +24,10 @@ export function cycle(pattern: Pattern, index: number): Pattern {
 
 export interface Settings {
   bpm: number;
-  beats: Pattern;
-  subdivision: NonNullable<MetronomeOptions['subdivision']>;
+  pattern: readonly Pattern[];
+  countInBars?: number;
+  durationBars?: number;
+  subdivision: MetronomeSnapshot['subdivision'];
   volume: number;
   practice?: MetronomeOptions['practice'];
   sound: NonNullable<MetronomeOptions['sound']>;
@@ -39,8 +42,34 @@ export function meterSettings(
   timeSignature: Settings['timeSignature'],
   beatUnit?: Settings['beatUnit']
 ) {
-  const meter = createMetronome({ timeSignature, beatUnit }).getSnapshot();
-  return { timeSignature, beatUnit, beats: meter.beats, crossBeats: undefined };
+  const values =
+    typeof timeSignature === 'string' ? [timeSignature] : timeSignature;
+  const pattern = values.map(
+    signature =>
+      createMetronome({ timeSignature: signature, beatUnit }).getSnapshot()
+        .beats
+  );
+  return { timeSignature, beatUnit, pattern, crossBeats: undefined };
+}
+
+export const beatUnits = [
+  'whole',
+  'half',
+  'dotted-quarter',
+  'quarter',
+  'eighth',
+  'sixteenth',
+  'thirty-second',
+] as const;
+export const sessionLengths = [1, 2, 4, 8, 12, 16, 24, 32, 48, 64];
+export const countIns = [0, 1, 2, 4];
+
+export function editBeat(
+  pattern: Settings['pattern'],
+  row: number,
+  beat: number
+) {
+  return { pattern: pattern.map((p, i) => (i === row ? cycle(p, beat) : p)) };
 }
 
 export const patterns = [
@@ -48,13 +77,13 @@ export const patterns = [
   {
     name: 'Jazz · 2 and 4',
     ...meterSettings('4/4'),
-    beats: ['silent', 'regular', 'silent', 'regular'] as const,
+    pattern: [['silent', 'regular', 'silent', 'regular']] as const,
     subdivision: 1,
   },
   {
     name: 'Beat one only',
     ...meterSettings('4/4'),
-    beats: ['accent', 'silent', 'silent', 'silent'] as const,
+    pattern: [['accent', 'silent', 'silent', 'silent']] as const,
     subdivision: 1,
   },
   { name: '6/8 · in two', ...meterSettings('6/8'), subdivision: 3 },
@@ -69,13 +98,13 @@ export const durations = [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
 export const ratios = ['3:2', '4:3', '2:3', '3:4', '5:4'];
 
 export function patternSettings({
-  beats,
+  pattern,
   timeSignature,
   beatUnit,
   subdivision,
 }: (typeof patterns)[number]) {
   return {
-    beats,
+    pattern,
     timeSignature,
     beatUnit,
     subdivision,
@@ -112,8 +141,12 @@ export function valid(settings: Settings) {
   try {
     createMetronome({ ...settings, volume: settings.volume / 100 });
     return (
-      Array.isArray(settings.beats) &&
-      settings.beats.length <= 16 &&
+      Array.isArray(settings.pattern) &&
+      settings.pattern.every(Array.isArray) &&
+      (settings.durationBars === undefined ||
+        (sessionLengths.includes(settings.durationBars) &&
+          !settings.minutes)) &&
+      countIns.includes(settings.countInBars ?? 0) &&
       Number.isInteger(settings.bpm) &&
       settings.bpm >= 30 &&
       settings.bpm <= 300 &&
@@ -129,27 +162,53 @@ export function valid(settings: Settings) {
   }
 }
 
-// v1 stored the first pattern and subsequent quarter-note counts separately.
+// v1 stored only the first pattern. Reconstruct later bars from their meters.
 function restore(
-  settings: Settings & { alternateBeats?: MetronomeOptions['alternateBeats'] }
-): Settings {
-  if (settings.timeSignature !== undefined) return settings;
-  const { alternateBeats, ...rest } = settings;
-  const length = rest.beats.length;
-  const first = length + '/4';
-  if (alternateBeats) {
-    const others =
-      typeof alternateBeats === 'number' ? [alternateBeats] : alternateBeats;
-    return { ...rest, timeSignature: [first, ...others.map(n => n + '/4')] };
+  input: Omit<Settings, 'subdivision'> & {
+    subdivision: Settings['subdivision'] | 'swing' | 'shuffle';
+    beats?: Pattern;
+    alternateBeats?: MetronomeOptions['alternateBeats'];
   }
-  const legacy = patterns.find(
-    p =>
-      p.beatUnit === undefined &&
-      p.subdivision === rest.subdivision &&
-      p.beats.length === length &&
-      p.beats.every((beat, i) => beat === rest.beats[i])
-  );
-  return { ...rest, timeSignature: legacy?.timeSignature ?? first };
+): Settings | undefined {
+  try {
+    const { beats, alternateBeats, subdivision, ...rest } = input;
+    const settings: Settings = {
+      ...rest,
+      subdivision: typeof subdivision === 'number' ? subdivision : 2,
+    };
+    if (subdivision === 'swing' || subdivision === 'shuffle')
+      settings.swing ??= subdivision === 'swing' ? 0.6 : 2 / 3;
+    else if (typeof subdivision !== 'number') return undefined;
+    if (beats && !settings.pattern) {
+      const first = beats.length + '/4';
+      if (!settings.timeSignature) {
+        const others =
+          typeof alternateBeats === 'number'
+            ? [alternateBeats]
+            : alternateBeats;
+        const legacy = patterns.find(
+          p =>
+            !p.beatUnit &&
+            p.subdivision === settings.subdivision &&
+            p.pattern[0]!.length === beats.length &&
+            p.pattern[0]!.every((beat, i) => beat === beats[i])
+        );
+        settings.timeSignature = others
+          ? [first, ...others.map(n => n + '/4')]
+          : (legacy?.timeSignature ?? first);
+      }
+      const { pattern } = meterSettings(
+        settings.timeSignature,
+        settings.beatUnit
+      );
+      pattern[0] = beats;
+      settings.pattern = pattern;
+    }
+    if (settings.timeSignature && valid(settings)) return settings;
+  } catch {
+    // Ignore damaged records independently.
+  }
+  return undefined;
 }
 
 function load(): {
@@ -160,16 +219,17 @@ function load(): {
 } {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
-    if (saved && valid(saved.settings) && Array.isArray(saved.presets)) {
+    if (saved && Array.isArray(saved.presets)) {
       return {
-        settings: restore(saved.settings),
+        settings: restore(saved.settings) ?? initial,
         shortcuts: saved.shortcuts !== false,
         downbeatLight: saved.downbeatLight !== false,
-        presets: saved.presets
-          .filter(
-            (p: Preset) => typeof p?.name === 'string' && valid(p.settings)
-          )
-          .map((p: Preset) => ({ ...p, settings: restore(p.settings) })),
+        presets: saved.presets.flatMap((p: Preset) => {
+          const settings = restore(p?.settings);
+          return settings && typeof p?.name === 'string'
+            ? [{ name: p.name, settings }]
+            : [];
+        }),
       };
     }
   } catch {

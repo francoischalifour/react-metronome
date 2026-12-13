@@ -1,9 +1,9 @@
-import { memo, useRef } from 'react';
+import { memo, useRef, useState } from 'react';
 
 import { RhythmOptions, Sessions } from './Options';
 import { PracticeTabs } from './PracticeTabs';
 import {
-  cycle,
+  editBeat,
   type useSessions,
   patterns,
   bars,
@@ -60,7 +60,10 @@ export const Practice = memo(function Practice(
   session: ReturnType<typeof useSessions>
 ) {
   const { settings, change } = session;
-  const { beats, subdivision, bpm, practice: training } = settings;
+  const { subdivision, bpm, practice: training } = settings;
+  const [selectedBar, setSelectedBar] = useState(0);
+  const row = selectedBar < settings.pattern.length ? selectedBar : 0;
+  const beats = settings.pattern[row]!;
   function onTraining(
     practice:
       | NonNullable<typeof training>
@@ -78,8 +81,8 @@ export const Practice = memo(function Practice(
       p.timeSignature === settings.timeSignature &&
       p.beatUnit === settings.beatUnit &&
       p.subdivision === subdivision &&
-      p.beats.length === beats.length &&
-      p.beats.every((beat, i) => beat === beats[i])
+      p.pattern[0]!.length === beats.length &&
+      p.pattern[0]!.every((beat, i) => beat === beats[i])
   );
   const gap = training?.playBars ? training : undefined;
   const ramp = training?.stepBpm ? training : undefined;
@@ -130,8 +133,8 @@ export const Practice = memo(function Practice(
     if (crossBeats) return crossBeats + ':' + beats.length;
     if (typeof timeSignature !== 'string')
       return timeSignature.length + ' bars';
-    if (subdivision === 'shuffle' || swing === 2 / 3) return 'Shuffle';
-    if (subdivision === 'swing' || (swing && swing > 0.5)) return 'Swing';
+    if (swing === 2 / 3) return 'Shuffle';
+    if (swing && swing > 0.5) return 'Swing';
     return 'Steady';
   }
   return (
@@ -205,7 +208,7 @@ export const Practice = memo(function Practice(
                   >
                     {p.name}
                     <span className="preview" aria-hidden="true">
-                      {p.beats.map((beat, i) => (
+                      {p.pattern[0]!.map((beat, i) => (
                         <span key={i}>
                           <i className={beat} />
                           {Array.from({ length: p.subdivision - 1 }, (_, j) => (
@@ -218,13 +221,31 @@ export const Practice = memo(function Practice(
                 ))}
               </fieldset>
             </div>
+            {typeof timeSignature !== 'string' && timeSignature.length > 1 && (
+              <label className="menu">
+                Edit bar
+                <select
+                  className="key"
+                  value={row}
+                  onChange={event =>
+                    setSelectedBar(event.currentTarget.selectedIndex)
+                  }
+                >
+                  {timeSignature.map((meter, i) => (
+                    <option key={i} value={i}>
+                      Bar {i + 1} · {meter}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <fieldset className="pads" aria-label="Beat pattern">
               {beats.map((beat, i) => (
                 <button
                   key={i}
                   className={`key ${beat}`}
                   aria-label={`Beat ${i + 1}, ${beat}`}
-                  onClick={() => change({ beats: cycle(beats, i) })}
+                  onClick={() => change(editBeat(settings.pattern, row, i))}
                 >
                   {i + 1}
                 </button>

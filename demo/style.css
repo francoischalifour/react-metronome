@@ -578,15 +578,25 @@
           min-width: max(anchor-size(width), 210px);
           grid-template-columns: repeat(4, 1fr);
         }
-        :scope.numbers:has(option:nth-child(9)) select:open::picker(select),
-        :scope.durations select:open::picker(select) {
+        :scope.numbers:has(option:nth-child(9)) select:open::picker(select) {
           grid-template-columns: repeat(3, 1fr);
+        }
+        :scope.durations select:open::picker(select) {
+          min-width: max(anchor-size(width), min(292px, 100vw - 32px));
+          grid-template-columns: 1fr;
+        }
+        :scope.durations optgroup {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 6px;
+          align-items: center;
+          font: 600 12px var(--sans);
+          & option:first-of-type {
+            grid-column-start: 1;
+          }
         }
         :scope.durations option {
           min-height: 40px;
-          &:first-child {
-            grid-column: 1 / -1;
-          }
         }
         option {
           display: flex;

@@ -53,6 +53,8 @@ Open the app in a browser with [WebMCP](https://developer.chrome.com/docs/ai/web
 
 Set `timeSignature` to a string such as `"6/8"` or a complete loop such as `["4/4", "4/4", "3/4", "5/4"]`. In 6/8, set `beatUnit` to `"eighth"` for six pulses or `"dotted-quarter"` for two.
 
+For two different bars of cut time, send `timeSignature: ["4/4", "4/4"]`, `beatUnit: "half"` and `pattern: [["accent", "silent"], ["regular", "accent"]]`. Changing the meter or pulse restores default accents unless you supply a pattern. Set `countInBars` for a lead-in and choose either `durationBars` or `minutes`. Clear the bar limit with `durationBars: null`. A finished bar exercise reports `completed`.
+
 For five minutes of three against two at 96 BPM, call `configure_metronome()` with the following input, then start playback separately.
 
 ```json

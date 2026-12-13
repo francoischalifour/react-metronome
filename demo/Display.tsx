@@ -12,7 +12,7 @@ interface DisplayProps {
   pending: boolean;
   tapping: boolean;
   clock: React.ReactNode;
-  alternate: boolean;
+  countInRemaining: number;
   onBeat: (index: number) => void;
 }
 
@@ -26,7 +26,7 @@ export function Display({
   pending,
   tapping,
   clock,
-  alternate,
+  countInRemaining,
   onBeat,
 }: DisplayProps) {
   return (
@@ -35,11 +35,13 @@ export function Display({
         <output className={tapping ? 'lit' : undefined}>
           {tapping
             ? 'Tap again'
-            : pending
-              ? 'Next bar'
-              : isGap
-                ? 'Silent bar'
-                : status}
+            : countInRemaining
+              ? 'Count in · ' + countInRemaining
+              : pending
+                ? 'Next bar'
+                : isGap
+                  ? 'Silent bar'
+                  : status}
         </output>
         {clock}
         <span aria-live="off">
@@ -53,9 +55,9 @@ export function Display({
             className={`pulses ${sound}`}
             key={i}
             aria-label={`Beat ${i + 1}, ${sound}`}
-            aria-disabled={pending || alternate}
+            aria-disabled={pending || !!countInRemaining}
             onClick={() => {
-              if (!pending && !alternate) onBeat(i);
+              if (!pending && !countInRemaining) onBeat(i);
             }}
           >
             {Array.from({ length: subdivision }, (_, j) => (
