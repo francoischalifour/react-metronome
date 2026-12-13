@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 32">
+  <style>@media (prefers-color-scheme: dark) { svg { fill: white } }</style>
+  <path d="M15.5 6H31v20h-1.5V10H17v16h-1.5z"/>
+  <ellipse cx="13" cy="26" rx="4.3" ry="3" transform="rotate(-25 13 26)"/>
+  <ellipse cx="27" cy="26" rx="4.3" ry="3" transform="rotate(-25 27 26)"/>
+</svg>

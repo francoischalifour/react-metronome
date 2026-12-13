@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "singleQuote": true,
+  "trailingComma": "es5",
+  "arrowParens": "avoid",
+  "printWidth": 80,
+  "ignorePatterns": [
+    "dist/**",
+    "bun.lock",
+    "node_modules/**",
+    "CHANGELOG.md",
+    "**/REFERENCE.md"
+  ],
+  "endOfLine": "lf",
+  "sortImports": true,
+  "sortPackageJson": false
+}

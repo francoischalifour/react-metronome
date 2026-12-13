@@ -1,0 +1,12 @@
+{
+  "name": "react-metronome-release-automation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test verify.mjs",
+    "release": "node run.mjs"
+  },
+  "dependencies": {
+    "release-please": "17.12.0"
+  }
+}
