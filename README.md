@@ -16,6 +16,10 @@ bun run dev
 
 Open the URL printed by Bun. Tap a few beats to set the tempo or use the slider. Try five beats per bar with triplets and listen for the higher click every 15 pulses.
 
+Press `?` or use the keyboard button to see or disable page shortcuts. With the page focused, use Space to play or stop, Escape to stop, and T to tap a tempo. The up and down arrows change the tempo by one BPM. Hold Shift for steps of ten. Focused buttons, sliders and native menus keep their usual keyboard behavior.
+
+The playground starts at 70% volume. Turn the volume down to zero for a visual pulse, or switch off **Accent beat 1** for an even pitch across the bar.
+
 ## Use the hook
 
 ```tsx

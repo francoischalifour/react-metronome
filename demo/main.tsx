@@ -2,6 +2,8 @@ import { StrictMode, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { useMetronome } from '../src/index';
+import { Display } from './Display';
+import { Shortcuts } from './Shortcuts';
 
 const minTempo = 30;
 const maxTempo = 300;
@@ -12,30 +14,51 @@ const subdivisions = [
   'Sixteenth notes',
 ];
 
+function clampTempo(value: number) {
+  return Math.min(maxTempo, Math.max(minTempo, value));
+}
+
 function App() {
   const [tempo, setTempo] = useState(120);
   const [beats, setBeats] = useState(4);
   const [division, setDivision] = useState(1);
+  const [volume, setVolume] = useState(70);
+  const [accent, setAccent] = useState(true);
+  const [message, setMessage] = useState('');
   const taps = useRef<number[]>([]);
   const { status, error, beat, subBeat, start, stop } = useMetronome({
     tempo,
     beatsPerMeasure: beats,
     subdivision: division,
+    volume: volume / 100,
+    accent,
   });
-
   const active = status === 'playing' || status === 'starting';
+  const toggle = active ? stop : start;
+
+  function changeTempo(value: number) {
+    const next = clampTempo(value);
+    setTempo(next);
+    setMessage(`${next} beats per minute`);
+  }
+
+  function adjust(delta: number) {
+    changeTempo(tempo + delta);
+  }
 
   function tap() {
     const now = performance.now();
     const previous = taps.current.at(-1);
-    if (previous !== undefined && now - previous > 2000) taps.current = [];
+    if (previous === undefined || now - previous > 2000) {
+      taps.current = [now];
+      setMessage('Tap again to set tempo');
+      return;
+    }
     taps.current = [...taps.current.slice(-4), now];
     const first = taps.current[0];
     if (first !== undefined && first < now) {
       const average = (now - first) / (taps.current.length - 1);
-      setTempo(
-        Math.min(maxTempo, Math.max(minTempo, Math.round(60000 / average)))
-      );
+      changeTempo(Math.round(60000 / average));
     }
   }
 
@@ -43,7 +66,7 @@ function App() {
     <main>
       <header>
         <h1>
-          <svg aria-hidden="true" width="21" height="18" viewBox="0 0 25 22">
+          <svg aria-hidden="true" width="22" height="20" viewBox="0 0 25 22">
             <path
               stroke="currentColor"
               strokeWidth="4"
@@ -52,6 +75,7 @@ function App() {
           </svg>
           React Metronome
         </h1>
+        <Shortcuts toggle={toggle} stop={stop} tap={tap} adjust={adjust} />
         <a href="https://github.com/francoischalifour/react-metronome">
           GitHub
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
@@ -64,60 +88,49 @@ function App() {
           </svg>
         </a>
       </header>
+      <Display
+        tempo={tempo}
+        beats={beats}
+        division={division}
+        beat={beat}
+        subBeat={subBeat}
+        status={status}
+      />
+      <output className="sr-only">{message}</output>
       <section aria-label="Tempo">
         <button
           aria-label="Decrease tempo"
-          disabled={tempo === minTempo}
-          onClick={() => setTempo(tempo - 1)}
+          aria-disabled={tempo === minTempo}
+          onClick={() => adjust(-1)}
         >
-          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
             <path d="M3 12h18" stroke="currentColor" strokeWidth="2" />
           </svg>
         </button>
-        <output className="readout" aria-label="Current BPM">
-          {tempo}
-        </output>
+        <input
+          aria-label="Tempo in beats per minute"
+          type="range"
+          min={minTempo}
+          max={maxTempo}
+          value={tempo}
+          aria-valuetext={`${tempo} BPM`}
+          onChange={event => {
+            setMessage('');
+            setTempo(event.target.valueAsNumber);
+          }}
+        />
         <button
           aria-label="Increase tempo"
-          disabled={tempo === maxTempo}
-          onClick={() => setTempo(tempo + 1)}
+          aria-disabled={tempo === maxTempo}
+          onClick={() => adjust(1)}
         >
-          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
             <path d="M3 12h18M12 3v18" stroke="currentColor" strokeWidth="2" />
           </svg>
         </button>
-        <small>BPM</small>
       </section>
-      <input
-        aria-label="Tempo in beats per minute"
-        type="range"
-        style={{
-          backgroundSize: `${(100 * (tempo - minTempo)) / (maxTempo - minTempo)}% 4px, 100% 4px`,
-        }}
-        min={minTempo}
-        max={maxTempo}
-        value={tempo}
-        onChange={event => setTempo(event.target.valueAsNumber)}
-      />
-      <div className="meter" aria-hidden="true">
-        {Array.from({ length: beats }, (_, i) => (
-          <div key={i}>
-            <div className="pulses">
-              {Array.from({ length: division }, (_, j) => (
-                <i
-                  key={j}
-                  className={
-                    beat === i + 1 && subBeat === j + 1 ? 'active' : ''
-                  }
-                />
-              ))}
-            </div>
-            {i + 1}
-          </div>
-        ))}
-      </div>
-      <div className="row">
-        <label>
+      <div className="settings">
+        <label className="menu">
           Beats per bar
           <select
             value={beats}
@@ -128,7 +141,7 @@ function App() {
             ))}
           </select>
         </label>
-        <label>
+        <label className="menu">
           Subdivision
           <select
             value={division}
@@ -141,13 +154,30 @@ function App() {
             ))}
           </select>
         </label>
+        <button
+          className="accent"
+          role="switch"
+          aria-checked={accent}
+          onClick={() => setAccent(!accent)}
+        >
+          Accent beat 1 <span aria-hidden="true" />
+        </button>
+        <label className="volume">
+          Volume <span aria-hidden="true">{volume}%</span>
+          <input
+            type="range"
+            value={volume}
+            aria-valuetext={`${volume}%`}
+            onChange={event => setVolume(event.target.valueAsNumber)}
+          />
+        </label>
       </div>
-      <div className="row actions">
-        <button className="play" onClick={active ? stop : start}>
+      <div className="actions">
+        <button className="play" onClick={toggle} onKeyDown={preventRepeat}>
           <svg
             aria-hidden="true"
-            width="14"
-            height="14"
+            width="16"
+            height="16"
             viewBox="0 0 16 16"
             fill="currentColor"
           >
@@ -155,11 +185,28 @@ function App() {
           </svg>
           {status === 'starting' ? 'Cancel' : active ? 'Stop' : 'Play'}
         </button>
-        <button onClick={tap}>Tap tempo</button>
+        <button onClick={tap} onKeyDown={preventRepeat}>
+          <svg
+            aria-hidden="true"
+            width="22"
+            height="18"
+            viewBox="0 0 22 18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          >
+            <path d="M0 10h5l3-7 5 12 3-7h6" />
+          </svg>
+          Tap tempo
+        </button>
       </div>
       {error && <p role="alert">{error.message}</p>}
     </main>
   );
+}
+
+function preventRepeat(event: React.KeyboardEvent) {
+  if (event.repeat && event.key === 'Enter') event.preventDefault();
 }
 
 createRoot(document.getElementById('root')!).render(

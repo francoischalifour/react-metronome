@@ -26,18 +26,22 @@ test('renders on the server without audio and validates settings', () => {
 
 let browser: Browser;
 let bundle: string;
-beforeAll(async () => {
-  bundle = execFileSync(
+function buildBrowserScript(entry: string) {
+  return execFileSync(
     'bun',
     [
       'build',
-      fileURLToPath(new URL('./browser.tsx', import.meta.url)),
+      fileURLToPath(new URL(entry, import.meta.url)),
       '--minify',
       '--define',
       'process.env.NODE_ENV="production"',
     ],
     { encoding: 'utf8' }
   );
+}
+
+beforeAll(async () => {
+  bundle = buildBrowserScript('./browser.tsx');
   browser = await chromium.launch();
 });
 afterAll(async () => browser?.close());
@@ -341,5 +345,67 @@ test('waits for queued audio before applying a faster visual tempo', async () =>
     '2.1',
     '3.1',
   ]);
+  await page.close();
+});
+
+test('playground shortcuts respect focus, native controls and the shortcut preference', async () => {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(1500);
+  await page.setContent('<div id="root"></div>');
+  await page.addScriptTag({
+    content: buildBrowserScript('../demo/main.tsx'),
+    type: 'module',
+  });
+  const tempo = page.getByRole('slider', { name: /Tempo/ });
+  await tempo.waitFor();
+  await page.keyboard.press('Shift+ArrowUp');
+  await page.keyboard.press('ArrowDown');
+  expect(await tempo.inputValue()).toBe('129');
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: 'Stop' }).waitFor();
+  await page.keyboard.press('?');
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.activeElement === document.body);
+  expect(await page.getByRole('button', { name: 'Stop' }).isVisible()).toBe(
+    true
+  );
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Play' }).waitFor();
+
+  const meter = page.getByRole('combobox', { name: 'Beats per bar' });
+  await meter.press('5');
+  expect(await meter.inputValue()).toBe('5');
+  await meter.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  expect(await tempo.inputValue()).toBe('129');
+  const volume = page.getByRole('slider', { name: 'Volume' });
+  await volume.press('ArrowDown');
+  expect(await volume.inputValue()).toBe('69');
+  expect(await tempo.inputValue()).toBe('129');
+  await page.getByRole('switch').press('Space');
+  expect(await page.getByRole('switch').isChecked()).toBe(false);
+
+  await page.keyboard.press('t');
+  await page.getByText('Tap again to set tempo').waitFor();
+  await tempo.press('End');
+  const increase = page.getByRole('button', { name: 'Increase tempo' });
+  await increase.press('Enter');
+  expect(await increase.evaluate(node => node === document.activeElement)).toBe(
+    true
+  );
+  expect(await tempo.inputValue()).toBe('300');
+  const help = page.getByRole('button', { name: 'Keyboard shortcuts' });
+  await help.press('Enter');
+  await page.getByRole('checkbox').press('Space');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  expect(await help.evaluate(node => node === document.activeElement)).toBe(
+    true
+  );
+  await page.keyboard.press('ArrowDown');
+  expect(await tempo.inputValue()).toBe('300');
   await page.close();
 });
