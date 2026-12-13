@@ -86,6 +86,8 @@ export function createMetronome(
   let rhythm = resolveRhythm(settings);
   let state: Playback = idle;
   let context: AudioContext | undefined;
+  let warm: AudioContext | undefined;
+  let idleTimeout: ReturnType<typeof setTimeout>;
   let loop: ReturnType<typeof play> | undefined;
   let timeout: ReturnType<typeof setTimeout>;
   function getSnapshot() {
@@ -96,11 +98,22 @@ export function createMetronome(
     onChange?.(getSnapshot());
   }
 
-  function release() {
+  function closeIdleContext() {
+    void warm?.close();
+    warm = undefined;
+  }
+
+  function release(keepWarm = false) {
     clearTimeout(timeout);
     loop?.stop();
     loop = undefined;
-    void context?.close();
+    if (keepWarm && context?.state === 'running') {
+      // Keep the output clock moving across short pauses between takes.
+      warm = context;
+      idleTimeout = setTimeout(closeIdleContext, 5000);
+    } else {
+      void context?.close();
+    }
     context = undefined;
   }
 
@@ -116,7 +129,10 @@ export function createMetronome(
   function start() {
     if (context) return;
     try {
-      const audio = new AudioContext();
+      clearTimeout(idleTimeout);
+      if (warm && warm.state !== 'running') closeIdleContext();
+      const audio = warm ?? new AudioContext({ latencyHint: 'interactive' });
+      warm = undefined;
       context = audio;
       timeout = setTimeout(
         () => fail(new Error('Audio blocked. Press play to retry.')),
@@ -134,7 +150,7 @@ export function createMetronome(
               publish({ status: 'playing', ...position, error: null });
             },
             () => {
-              release();
+              release(true);
               publish({ status: 'completed', error: null });
             }
           );
@@ -150,7 +166,7 @@ export function createMetronome(
 
   function stop() {
     if (!context) return;
-    release();
+    release(loop !== undefined);
     publish(idle);
   }
 

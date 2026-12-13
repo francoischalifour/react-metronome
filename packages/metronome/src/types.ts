@@ -132,7 +132,7 @@ export type MetronomeSnapshot =
 export interface Metronome {
   /** Start on beat one from a user gesture. Repeated starts are ignored. */
   readonly start: () => void;
-  /** Cancel startup or stop playback, releasing the audio context. */
+  /** Silence playback immediately. The audio context stays ready briefly for a restart. */
   readonly stop: () => void;
   /** Read the current playback state without subscribing. */
   readonly getSnapshot: () => MetronomeSnapshot;

@@ -258,6 +258,35 @@ test('plays, changes tempo live, stops and restarts on beat one', async () => {
   await page.close();
 });
 
+test('quick restarts reuse the audio device and an idle player releases it', async () => {
+  const page = await browser.newPage();
+  await page.clock.install();
+  const devices = await page.evaluateHandle(() => {
+    const devices: AudioContext[] = [];
+    window.AudioContext = class extends AudioContext {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        devices.push(this);
+      }
+    };
+    return devices;
+  });
+  function states() {
+    return devices.evaluate(list => list.map(device => device.state));
+  }
+  await mount(page);
+  await page.getByText('Stop').click();
+  await page.getByText('Start').click();
+  await page.getByText('Stop').waitFor();
+  expect(await states()).toEqual(['running']);
+  await page.clock.fastForward(5100);
+  expect(await states()).toEqual(['running']);
+  await page.evaluate(() => window.app.unmount());
+  await page.clock.fastForward(5100);
+  await expect.poll(states).toEqual(['closed']);
+  await page.close();
+});
+
 test('restores a stopped metronome after React hides playback', async () => {
   const page = await browser.newPage();
   await mount(page);

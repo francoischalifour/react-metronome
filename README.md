@@ -92,7 +92,7 @@ Count in with the first bar’s pulse and an accented downbeat. Rests, subdivisi
 
 > Integer from `1` to `10000` | defaults to continuous playback
 
-Stop automatically after this many exercise bars, including silent bars. With `countInBars: 1` and `durationBars: 8`, you hear one count-in and practice for eight bars. Natural completion releases audio and sets `status` to `'completed'`. Calling `stop()` during playback sets it to `'stopped'`. Each start begins a new session.
+Stop automatically after this many exercise bars, including silent bars. With `countInBars: 1` and `durationBars: 8`, you hear one count-in and practice for eight bars. Natural completion stops the clicks and sets `status` to `'completed'`. Calling `stop()` during playback sets it to `'stopped'`. Each start begins a new session.
 
 ### practice
 
@@ -130,6 +130,8 @@ Gain from `0` (silent) to `1` (full amplitude). Automatic clicks between beats p
 | `start()`          | Start on beat one. Call from a user gesture to unlock audio.         |
 | `stop()`           | Cancel startup or stop playback.                                     |
 | `error`            | The startup `Error`, or `null`.                                      |
+
+While the output device starts, `status` is `'starting'`. Beat one follows the audio output clock. Stopping silences playback immediately and keeps the audio context ready for five seconds between takes.
 
 All three counters are `0` outside playback. The `start()` and `stop()` functions keep the same identity across renders.
 
