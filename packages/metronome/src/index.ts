@@ -90,6 +90,8 @@ export function createMetronome(
       if (
         state.status !== 'playing' &&
         (previous.bpm !== rhythm.bpm ||
+          previous.timeSignature !== rhythm.timeSignature ||
+          previous.beatUnit !== rhythm.beatUnit ||
           previous.subdivision !== rhythm.subdivision ||
           previous.beats.length !== rhythm.beats.length ||
           previous.beats.some((beat, i) => beat !== rhythm.beats[i]))
@@ -110,6 +112,8 @@ function snapshot(state: Playback, rhythm: Rhythm): Playback & Position {
         isGap: false,
         bpm: rhythm.bpm,
         beats: rhythm.beats,
+        timeSignature: rhythm.timeSignature,
+        beatUnit: rhythm.beatUnit,
         subdivision: rhythm.subdivision,
       };
 }

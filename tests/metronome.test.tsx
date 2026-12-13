@@ -20,6 +20,11 @@ test('renders on the server without audio and validates settings', () => {
     { bpm: NaN },
     { bpm: 0 },
     { beats: 2.5 },
+    { timeSignature: '3/5' },
+    { timeSignature: [] },
+    { timeSignature: ['4/4', '2+0/8'] },
+    { timeSignature: '6/8', beats: ['accent'] as const },
+    { timeSignature: '7/8', beatUnit: 'dotted-quarter' as const },
     { beats: [] },
     { practice: { playBars: 1, silentBars: 0 } },
     { practice: { everyBars: 2, stepBpm: 0, targetBpm: 120 } },
@@ -610,6 +615,12 @@ test.each([
     times: [0, 1.4, 2.6],
   },
   {
+    name: '6/8 in two with the eighth notes audible',
+    options: { timeSignature: '6/8', subdivision: 3 },
+    seconds: 1.05,
+    times: [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6, 1],
+  },
+  {
     name: 'swing eighths',
     options: { subdivision: 'swing' },
     seconds: 1,
@@ -656,10 +667,32 @@ test.each([
   await page.close();
 });
 
+test.each([
+  { timeSignature: '6/8', beatUnit: 'dotted-quarter', accents: [0, 2, 4, 6] },
+  { timeSignature: '6/8', beatUnit: 'eighth', accents: [0, 6] },
+  { timeSignature: '2+2+3/8', beatUnit: 'eighth', accents: [0, 2, 4, 7] },
+  { timeSignature: '3+2+2/8', beatUnit: 'eighth', accents: [0, 3, 5, 7] },
+] as const)(
+  'accents $timeSignature with a $beatUnit pulse',
+  async ({ timeSignature, beatUnit, accents }) => {
+    const page = await offlinePage(3.6);
+    await page.evaluate(options => window.app.render(options), {
+      timeSignature,
+      beatUnit,
+    });
+    const clicks = await listen(page);
+    expect(clicks).toHaveLength(8);
+    expect(
+      clicks.filter(c => c.hz > 660).map(c => Math.round(c.time * 2))
+    ).toEqual(accents);
+    await page.close();
+  }
+);
+
 test('repeats 4, 4, 3, 5 without changing the pulse', async () => {
   const page = await offlinePage(3.35);
   await page.evaluate(() =>
-    window.app.render({ bpm: 300, beats: 4, alternateBeats: [4, 3, 5] })
+    window.app.render({ bpm: 300, timeSignature: ['4/4', '4/4', '3/4', '5/4'] })
   );
   const clicks = await listen(page);
   expect(clicks).toHaveLength(17);

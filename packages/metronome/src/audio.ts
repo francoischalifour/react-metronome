@@ -6,6 +6,8 @@ export interface Position {
   subBeat: number;
   bpm: number;
   beats: Rhythm['beats'];
+  timeSignature: string;
+  beatUnit: Rhythm['beatUnit'];
   subdivision: number;
   isGap: boolean;
 }
@@ -28,8 +30,8 @@ function barDuration({ beats, bpm }: Rhythm) {
 function atBar(rhythm: Rhythm, bar: number): Rhythm {
   const { meters } = rhythm;
   if (!meters) return rhythm;
-  const beats = meters[(bar - 1) % meters.length]!;
-  return beats === rhythm.beats ? rhythm : { ...rhythm, beats };
+  const meter = meters[(bar - 1) % meters.length]!;
+  return { ...rhythm, ...meter };
 }
 
 // Gaps and tempo steps count bars independently, including silent bars.
@@ -298,6 +300,8 @@ export function play(
         bpm,
         beats,
         subdivision,
+        timeSignature: rhythm.timeSignature,
+        beatUnit: rhythm.beatUnit,
         isGap,
         bar: bar + Math.floor(index / (beats.length * subdivision)),
         beat: (Math.floor(index / subdivision) % beats.length) + 1,
@@ -320,9 +324,13 @@ export function play(
       const sameMode = samePractice(prev.practice, next.practice);
       if (
         samePattern &&
+        next.timeSignature === prev.timeSignature &&
+        next.beatUnit === prev.beatUnit &&
         next.meters?.length === prev.meters?.length &&
         !next.meters?.some(
-          (beats, i) => beats.length !== prev.meters?.[i]?.length
+          (meter, i) =>
+            meter.timeSignature !== prev.meters?.[i]?.timeSignature ||
+            meter.beatUnit !== prev.meters?.[i]?.beatUnit
         ) &&
         next.sound === prev.sound &&
         next.crossBeats === prev.crossBeats &&
@@ -360,6 +368,8 @@ export function play(
       const active = {
         ...next,
         bpm,
+        timeSignature: resizing ? rhythm.timeSignature : next.timeSignature,
+        beatUnit: resizing ? rhythm.beatUnit : next.beatUnit,
         beats: resizing ? rhythm.beats : next.beats,
         subdivision: resizing ? rhythm.subdivision : next.subdivision,
         offbeat: resizing ? rhythm.offbeat : next.offbeat,
