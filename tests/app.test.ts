@@ -279,9 +279,8 @@ test('practice switches from silent bars to a tempo ladder and resets on stop', 
   const play = page.getByRole('button', { name: 'Play' });
   const stop = page.getByRole('button', { name: 'Stop' });
   await practice.tap();
-  await dialog
-    .getByRole('combobox', { name: 'Pattern' })
-    .selectOption({ label: '6/8 · in two' });
+  await dialog.getByRole('button', { name: /Pattern/ }).tap();
+  await dialog.getByRole('button', { name: '6/8 · in two' }).tap();
   await dialog.getByText('Gaps', { exact: true }).tap();
   await dialog.getByRole('combobox', { name: 'Play bars' }).selectOption('1');
   await done.tap();
@@ -320,5 +319,33 @@ test('touch playback requests media audio on devices with an audio session', asy
   expect(
     await page.evaluate(() => Reflect.get(navigator, 'audioSession').type)
   ).toBe('playback');
+  await page.close();
+});
+
+test('choose a pattern with the keyboard and dismiss the picker without leaving practice', async () => {
+  const page = await browser.newPage();
+  await openApp(page);
+  await page.getByRole('button', { name: /Practice/ }).press('Enter');
+  const trigger = page.getByRole('button', { name: /Pattern/ });
+  await trigger.press('Enter');
+  await page
+    .getByRole('button', { name: 'Straight four', exact: true })
+    .and(page.locator(':focus'))
+    .waitFor();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await trigger.and(page.locator(':focus')).waitFor();
+  expect(await trigger.textContent()).toBe('Jazz · 2 and 4');
+  await page.keyboard.press('Enter');
+  await page
+    .getByRole('button', { name: 'Straight four', exact: true })
+    .waitFor();
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('button', { name: 'Straight four', exact: true })
+    .waitFor({ state: 'hidden' });
+  expect(await page.getByRole('dialog', { name: 'Practice' }).isVisible()).toBe(
+    true
+  );
   await page.close();
 });

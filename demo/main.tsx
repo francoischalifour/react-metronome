@@ -144,17 +144,6 @@ function App() {
               if (event.detail === 0) tap();
             }}
           >
-            <svg
-              aria-hidden="true"
-              width="22"
-              height="18"
-              viewBox="0 0 22 18"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-            >
-              <path d="M0 10h5l3-7 5 12 3-7h6" />
-            </svg>
             Tap tempo
           </button>
         </div>

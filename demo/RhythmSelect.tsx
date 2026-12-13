@@ -1,8 +1,8 @@
 import { memo } from 'react';
 
 const settings = {
-  beats: { label: 'Beats per bar', max: 12 },
-  subdivision: { label: 'Clicks per beat', max: 4 },
+  beats: { short: 'Beats', label: 'Beats per bar', max: 12 },
+  subdivision: { short: 'Clicks', label: 'Clicks per beat', max: 4 },
 };
 
 interface RhythmSelectProps {
@@ -16,16 +16,18 @@ export const RhythmSelect = memo(function RhythmSelect({
   value,
   onChange,
 }: RhythmSelectProps) {
-  const { label, max } = settings[setting];
+  const { short, label, max } = settings[setting];
   return (
     <label className={`menu ${setting}`}>
-      {label}
+      {short}
       <span className="count" aria-hidden="true">
         {Array.from({ length: value }, (_, index) => (
           <i key={index} />
         ))}
       </span>
       <select
+        aria-label={label}
+        title={label}
         className="key"
         value={value}
         onChange={event => onChange(Number(event.target.value))}

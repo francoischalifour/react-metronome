@@ -111,6 +111,24 @@ function Setting({
   );
 }
 
+function navigatePatterns(event: React.KeyboardEvent<HTMLButtonElement>) {
+  const buttons = event.currentTarget
+    .closest('fieldset')
+    ?.querySelectorAll('button');
+  if (!buttons) return;
+  const index = Array.from(buttons).indexOf(event.currentTarget);
+  const keys: Record<string, number> = {
+    ArrowDown: index + 1,
+    ArrowUp: index - 1,
+    Home: 0,
+    End: buttons.length - 1,
+  };
+  const next = keys[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  buttons[(next + buttons.length) % buttons.length]?.focus();
+}
+
 const bars = [1, 2, 3, 4, 6, 8, 12, 16];
 
 export const Practice = memo(function Practice({
@@ -122,54 +140,100 @@ export const Practice = memo(function Practice({
   onSubdivision,
   onTraining,
 }: PracticeProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const preset = patterns.findIndex(
+  const pattern = patterns.find(
     p =>
       p.subdivision === subdivision &&
       p.beats.length === beats.length &&
       p.beats.every((beat, i) => beat === beats[i])
   );
-  const pattern = patterns[preset];
   const gap = training && 'playBars' in training ? training : undefined;
   const ramp = training && 'stepBpm' in training ? training : undefined;
   const mode = gap ? 'Gaps' : ramp ? 'Tempo' : 'Steady';
   return (
     <div className="practice">
+      <span id="practice-label">Practice</span>
       <button
+        aria-labelledby="practice-label practice-mode"
         className="key practice-trigger"
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
       >
-        Practice <span>{mode}</span>
+        <span id="practice-mode">{mode}</span>
+        <svg
+          aria-hidden="true"
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+        >
+          <path d="M6 3l5 5-5 5" />
+        </svg>
       </button>
       <dialog ref={dialog} aria-labelledby="practice-title">
         <form method="dialog">
           <h2 id="practice-title">Practice</h2>
           <button className="key play">Done</button>
         </form>
-        <label className="menu">
-          Pattern
-          <select
-            className="key"
-            value={preset}
-            onChange={e => {
-              const pattern = patterns[Number(e.target.value)];
-              if (pattern) {
-                onBeats(pattern.beats);
-                onSubdivision(pattern.subdivision);
+        <div className="pattern">
+          <span id="pattern-label">Pattern</span>
+          <button
+            ref={trigger}
+            className="key menu"
+            popoverTarget="patterns"
+            aria-labelledby="pattern-label pattern-name"
+          >
+            <span id="pattern-name">{pattern?.name ?? 'Custom'}</span>
+          </button>
+          <fieldset
+            aria-label="Patterns"
+            id="patterns"
+            popover="auto"
+            onToggle={event => {
+              if (
+                event.newState === 'open' &&
+                trigger.current?.matches(':focus-visible')
+              ) {
+                const panel = event.currentTarget;
+                (
+                  panel.querySelector<HTMLButtonElement>(
+                    '[aria-pressed=true]'
+                  ) ?? panel.querySelector('button')
+                )?.focus();
               }
             }}
           >
-            <option value={-1} disabled>
-              Custom
-            </option>
-            {patterns.map((p, i) => (
-              <option key={p.name} value={i}>
+            {patterns.map(p => (
+              <button
+                key={p.name}
+                onKeyDown={navigatePatterns}
+                aria-pressed={p === pattern}
+                popoverTarget="patterns"
+                popoverTargetAction="hide"
+                onClick={() => {
+                  onBeats(p.beats);
+                  onSubdivision(p.subdivision);
+                  trigger.current?.focus({ preventScroll: true });
+                }}
+              >
                 {p.name}
-              </option>
+                <span className="preview" aria-hidden="true">
+                  {p.beats.map((beat, i) => (
+                    <span key={i}>
+                      <i className={beat} />
+                      {Array.from({ length: p.subdivision - 1 }, (_, j) => (
+                        <i key={j} className="sub" />
+                      ))}
+                    </span>
+                  ))}
+                </span>
+              </button>
             ))}
-          </select>
-        </label>
+          </fieldset>
+        </div>
         <fieldset className="pads" aria-label="Beat pattern">
           {beats.map((beat, i) => (
             <button
