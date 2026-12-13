@@ -446,14 +446,14 @@ export function play(
         gapStart: sameGap ? current.gapStart : bar + completed,
         rampStart: sameRamp ? current.rampStart : bar + completed,
       };
-      const since = elapsed - beatAt(indexAt(elapsed, rhythm), rhythm);
-      const tail = Math.max(0, clickDuration - (since * 60) / rhythm.bpm);
-      const offset = nextBeat(phase, active);
-      const when = replacement.origin + (offset * 60) / bpm;
       if (resizing && sameMode && bpm === rhythm.bpm) {
         replacement.source = current.source;
       } else {
-        current.source?.stop(Math.min(when, now + tail));
+        // Let sampled clicks ring until the next attack on either grid.
+        const offset = nextBeat(phase, active);
+        const when = replacement.origin + (offset * 60) / bpm;
+        const oldWhen = origin + (nextBeat(elapsed, rhythm) * 60) / rhythm.bpm;
+        current.source?.stop(Math.min(when, oldWhen));
         start(replacement, offset);
       }
       current = replacement;

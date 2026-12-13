@@ -1001,3 +1001,27 @@ test.each([44100, 48000])(
     await page.close();
   }
 );
+
+test('a live tempo edit lets the current sample finish without replaying it', async () => {
+  const page = await offlinePage(1);
+  await page.evaluate(() => {
+    window.app.render({
+      sound: {
+        sampleRate: 48000,
+        regular: new Float32Array(9600).fill(0.5),
+      },
+    });
+  });
+  await page.getByText('Start').click();
+  await page.evaluate(async () => {
+    const paused = window.offline.suspend(0.1);
+    window.rendered = window.offline.startRendering();
+    await paused;
+    window.app.render({ bpm: 60 });
+    await OfflineAudioContext.prototype.resume.call(window.offline);
+  });
+  const clicks = await listen(page);
+  expect(clicks[0]!.end).toBeCloseTo(0.2, 3);
+  expect(clicks[1]!.time).toBeCloseTo(0.9, 2);
+  await page.close();
+});
