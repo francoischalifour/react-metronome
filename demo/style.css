@@ -425,17 +425,11 @@
     container-type: inline-size;
     align-items: end;
     gap: 12px;
-    @container instrument (width >= 344px) {
-      grid-template-columns: 1fr 1fr 1.15fr 1.35fr;
-      & > .menu select {
-        padding-inline: 38px 21px;
-      }
+    /* Narrower panels stack the four settings two by two. */
+    @container instrument (width >= 400px) {
+      grid-template-columns: 0.75fr 1fr 1.4fr 1fr;
       & > .menu::after {
         right: 11px;
-      }
-      & .count {
-        left: 6px;
-        width: 26px;
       }
       & > .menu,
       & > .practice > span,
@@ -443,28 +437,8 @@
         font-size: 11px;
       }
     }
-    @container instrument (344px <= width < 400px) {
-      gap: 8px;
-      grid-template-columns: 0.85fr 0.85fr 1.15fr 1.25fr;
-      & .count {
-        display: none;
-      }
-      & > .menu select {
-        padding-inline: 12px 20px;
-      }
-      & .practice-trigger {
-        padding-inline: 8px 5px;
-        font-size: 14px;
-      }
-      & .volume {
-        letter-spacing: 0;
-      }
-    }
     & > .menu select {
       margin-top: 6px;
-    }
-    & .count {
-      bottom: 8px;
     }
     & > .menu select,
     & .practice-trigger {
@@ -492,8 +466,7 @@
     color: var(--legend);
   }
   select,
-  .volume span,
-  .count {
+  .volume span {
     color: var(--ink);
   }
   .practice > span,
@@ -524,52 +497,16 @@
     width: 100%;
     height: var(--control-height);
     margin-top: 8px;
-    padding-inline: 52px 30px;
+    padding-inline: 12px 30px;
     font: 500 16px var(--sans);
     font-variant-numeric: tabular-nums;
   }
 
-  .settings > .menu.beats select {
+  .settings > .menu select {
     padding-inline: 10px 20px;
     font-size: 15px;
   }
-  .count {
-    position: absolute;
-    bottom: 10px;
-    left: 10px;
-    height: 28px;
-    z-index: 1;
-    pointer-events: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 1px;
-    width: 35px;
-    & i {
-      width: 4px;
-      height: 10px;
-      background: currentColor;
-      border-radius: 0.5px;
-    }
-  }
-  .subdivision .count {
-    gap: 3px;
-    & i {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-    }
-    & i + i {
-      opacity: 0.5;
-    }
-  }
   @container (width < 350px) {
-    .menu select {
-      padding-inline: 46px 24px;
-    }
-    .count {
-      left: 7px;
-    }
     .menu::after {
       right: 11px;
     }
@@ -679,6 +616,11 @@
     background: transparent;
     border-style: dashed;
     box-shadow: none;
+  }
+  #practice-mode {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .practice-trigger .off {
     color: var(--legend);
@@ -1375,7 +1317,7 @@
     }
     .settings {
       grid-area: settings;
-      margin-top: clamp(16px, 4dvh, 36px);
+      margin-top: clamp(12px, 2dvh, 24px);
     }
     [role='alert'] {
       grid-column: 1 / -1;
@@ -1465,7 +1407,6 @@
     .menu select {
       padding-inline: 3px;
     }
-    .count,
     .menu::after {
       display: none;
     }

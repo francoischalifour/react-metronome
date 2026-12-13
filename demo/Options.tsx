@@ -94,7 +94,7 @@ export function RhythmOptions({
           </select>
         </label>
         <label className="menu">
-          BPM counts
+          Beat unit
           <select
             className="key"
             value={beatUnit ?? ''}

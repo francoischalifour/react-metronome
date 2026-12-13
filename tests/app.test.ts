@@ -290,7 +290,7 @@ test('touch playback and settings survive rotation on a small phone', async () =
     viewport: { width: 320, height: 568 },
   });
   await openApp(page);
-  const subdivision = page.getByRole('combobox', { name: 'Clicks per beat' });
+  const subdivision = page.getByRole('combobox', { name: 'Subdivision' });
   const beats = page.getByRole('combobox', { name: 'Time signature' });
   await beats.selectOption('2/4');
   await subdivision.selectOption('3');
@@ -371,7 +371,7 @@ test('practice combines silent bars with a tempo ladder and resets on stop', asy
   await done.tap();
   await page.setViewportSize({ width: 320, height: 568 });
   expect(
-    await page.getByRole('combobox', { name: 'Clicks per beat' }).inputValue()
+    await page.getByRole('combobox', { name: 'Subdivision' }).inputValue()
   ).toBe('3');
   let flashes = 0;
   await page.exposeFunction('recordFlash', () => flashes++);
@@ -518,7 +518,7 @@ test('counts 6/8 in two or six and displays the current pulse', async () => {
   await page.getByRole('button', { name: /Practice/ }).tap();
   await page.getByRole('tab', { name: 'Rhythm' }).tap();
   await page
-    .getByRole('combobox', { name: 'BPM counts' })
+    .getByRole('combobox', { name: 'Beat unit' })
     .selectOption('eighth');
   await page.getByRole('button', { name: 'Done' }).tap();
   expect(await page.getByText('6 beats').isVisible()).toBe(true);
@@ -782,7 +782,7 @@ test('edits the second of two identical bars and completes the saved exercise af
   await page.getByRole('tab', { name: 'Rhythm' }).tap();
   await page.getByRole('textbox', { name: 'Time signatures' }).fill('4/4 4/4');
   await page.getByRole('button', { name: 'Apply' }).tap();
-  await menu('BPM counts').selectOption('half');
+  await menu('Beat unit').selectOption('half');
   await page.getByRole('tab', { name: 'Accents' }).tap();
   await menu('Edit bar').selectOption('1');
   function first(beat: string) {
