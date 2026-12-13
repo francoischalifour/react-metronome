@@ -28,63 +28,39 @@ export interface Settings {
   volume: number;
   practice?: MetronomeOptions['practice'];
   sound: NonNullable<MetronomeOptions['sound']>;
-  alternateBeats?: MetronomeOptions['alternateBeats'];
+  timeSignature: NonNullable<MetronomeOptions['timeSignature']>;
+  beatUnit?: MetronomeOptions['beatUnit'];
   swing?: number;
   crossBeats?: number;
   minutes: number;
 }
 
-export const patterns: {
-  name: string;
-  beats: Pattern;
-  subdivision: number;
-  unit?: 'eighth' | 'dotted quarter';
-}[] = [
-  { name: 'Straight four', beats: bar(4), subdivision: 1 },
+export function meterSettings(
+  timeSignature: Settings['timeSignature'],
+  beatUnit?: Settings['beatUnit']
+) {
+  const meter = createMetronome({ timeSignature, beatUnit }).getSnapshot();
+  return { timeSignature, beatUnit, beats: meter.beats, crossBeats: undefined };
+}
+
+export const patterns = [
+  { name: 'Straight four', ...meterSettings('4/4'), subdivision: 1 },
   {
     name: 'Jazz · 2 and 4',
-    beats: ['silent', 'regular', 'silent', 'regular'],
+    ...meterSettings('4/4'),
+    beats: ['silent', 'regular', 'silent', 'regular'] as const,
     subdivision: 1,
   },
   {
     name: 'Beat one only',
-    beats: ['accent', 'silent', 'silent', 'silent'],
+    ...meterSettings('4/4'),
+    beats: ['accent', 'silent', 'silent', 'silent'] as const,
     subdivision: 1,
   },
-  {
-    unit: 'dotted quarter',
-    name: '6/8 · in two',
-    beats: bar(2),
-    subdivision: 3,
-  },
-  {
-    unit: 'eighth',
-    name: '7/8 · 2 + 2 + 3',
-    beats: [
-      'accent',
-      'regular',
-      'accent',
-      'regular',
-      'accent',
-      'regular',
-      'regular',
-    ],
-    subdivision: 1,
-  },
-  {
-    unit: 'eighth',
-    name: '7/8 · 3 + 2 + 2',
-    beats: [
-      'accent',
-      'regular',
-      'regular',
-      'accent',
-      'regular',
-      'accent',
-      'regular',
-    ],
-    subdivision: 1,
-  },
+  { name: '6/8 · in two', ...meterSettings('6/8'), subdivision: 3 },
+  { name: '6/8 · in six', ...meterSettings('6/8', 'eighth'), subdivision: 1 },
+  { name: '7/8 · 2 + 2 + 3', ...meterSettings('2+2+3/8'), subdivision: 1 },
+  { name: '7/8 · 3 + 2 + 2', ...meterSettings('3+2+2/8'), subdivision: 1 },
 ];
 
 export const bars = [1, 2, 3, 4, 6, 8, 12, 16];
@@ -94,13 +70,16 @@ export const ratios = ['3:2', '4:3', '2:3', '3:4', '5:4'];
 
 export function patternSettings({
   beats,
+  timeSignature,
+  beatUnit,
   subdivision,
 }: (typeof patterns)[number]) {
   return {
     beats,
+    timeSignature,
+    beatUnit,
     subdivision,
     crossBeats: undefined,
-    alternateBeats: undefined,
     swing: undefined,
   };
 }
@@ -108,10 +87,9 @@ export function polyrhythm(value: string): Partial<Settings> {
   if (value === 'off') return { crossBeats: undefined };
   const [cross, base] = value.split(':');
   return {
-    beats: bar(Number(base)),
+    ...meterSettings(base + '/4'),
     subdivision: 1,
     crossBeats: Number(cross),
-    alternateBeats: undefined,
     swing: undefined,
   };
 }
@@ -123,7 +101,7 @@ interface Preset {
 const key = 'metronome:v1';
 const initial: Settings = {
   bpm: 120,
-  beats: ['accent', 'regular', 'regular', 'regular'],
+  ...meterSettings('4/4'),
   subdivision: 1,
   volume: 70,
   sound: 'sine',
@@ -135,7 +113,7 @@ export function valid(settings: Settings) {
     createMetronome({ ...settings, volume: settings.volume / 100 });
     return (
       Array.isArray(settings.beats) &&
-      settings.beats.length <= 12 &&
+      settings.beats.length <= 16 &&
       Number.isInteger(settings.bpm) &&
       settings.bpm >= 30 &&
       settings.bpm <= 300 &&
@@ -151,6 +129,29 @@ export function valid(settings: Settings) {
   }
 }
 
+// v1 stored the first pattern and subsequent quarter-note counts separately.
+function restore(
+  settings: Settings & { alternateBeats?: MetronomeOptions['alternateBeats'] }
+): Settings {
+  if (settings.timeSignature !== undefined) return settings;
+  const { alternateBeats, ...rest } = settings;
+  const length = rest.beats.length;
+  const first = length + '/4';
+  if (alternateBeats) {
+    const others =
+      typeof alternateBeats === 'number' ? [alternateBeats] : alternateBeats;
+    return { ...rest, timeSignature: [first, ...others.map(n => n + '/4')] };
+  }
+  const legacy = patterns.find(
+    p =>
+      p.beatUnit === undefined &&
+      p.subdivision === rest.subdivision &&
+      p.beats.length === length &&
+      p.beats.every((beat, i) => beat === rest.beats[i])
+  );
+  return { ...rest, timeSignature: legacy?.timeSignature ?? first };
+}
+
 function load(): {
   settings: Settings;
   presets: Preset[];
@@ -161,12 +162,14 @@ function load(): {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
     if (saved && valid(saved.settings) && Array.isArray(saved.presets)) {
       return {
-        settings: saved.settings,
+        settings: restore(saved.settings),
         shortcuts: saved.shortcuts !== false,
         downbeatLight: saved.downbeatLight !== false,
-        presets: saved.presets.filter(
-          (p: Preset) => typeof p?.name === 'string' && valid(p.settings)
-        ),
+        presets: saved.presets
+          .filter(
+            (p: Preset) => typeof p?.name === 'string' && valid(p.settings)
+          )
+          .map((p: Preset) => ({ ...p, settings: restore(p.settings) })),
       };
     }
   } catch {

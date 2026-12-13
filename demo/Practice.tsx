@@ -73,6 +73,8 @@ export const Practice = memo(function Practice(
   const dialog = useRef<HTMLDialogElement>(null);
   const pattern = patterns.find(
     p =>
+      p.timeSignature === settings.timeSignature &&
+      p.beatUnit === settings.beatUnit &&
       p.subdivision === subdivision &&
       p.beats.length === beats.length &&
       p.beats.every((beat, i) => beat === beats[i])
@@ -80,7 +82,7 @@ export const Practice = memo(function Practice(
   const gap = training?.playBars ? training : undefined;
   const ramp = training?.stepBpm ? training : undefined;
   const random = training?.omitProbability;
-  const { crossBeats, alternateBeats, swing } = settings;
+  const { crossBeats, timeSignature, swing } = settings;
   const modes = [
     {
       name: 'Gaps',
@@ -124,10 +126,8 @@ export const Practice = memo(function Practice(
     if (active.length > 1) return active.length + ' modes';
     if (active[0]) return active[0].name;
     if (crossBeats) return crossBeats + ':' + beats.length;
-    if (alternateBeats)
-      return typeof alternateBeats === 'number'
-        ? beats.length + ' + ' + alternateBeats
-        : alternateBeats.length + 1 + ' bars';
+    if (typeof timeSignature !== 'string')
+      return timeSignature.length + ' bars';
     if (subdivision === 'shuffle' || swing === 2 / 3) return 'Shuffle';
     if (subdivision === 'swing' || (swing && swing > 0.5)) return 'Swing';
     return 'Steady';
@@ -228,14 +228,7 @@ export const Practice = memo(function Practice(
                 </button>
               ))}
             </fieldset>
-            <p>
-              {pattern?.unit === 'eighth'
-                ? 'Set BPM in eighth notes. '
-                : pattern?.unit === 'dotted quarter'
-                  ? 'Set BPM in dotted quarters. '
-                  : ''}
-              Tap a beat to cycle through regular, accented and silent.
-            </p>
+            <p>Tap a beat to cycle through regular, accented and silent.</p>
             <fieldset>
               <legend>Training</legend>
               <div className="modes">

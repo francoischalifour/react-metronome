@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import {
-  bar,
+  meterSettings,
   durations,
   ratios,
   polyrhythm,
@@ -15,14 +15,16 @@ export function RhythmOptions({
   downbeatLight,
   setDownbeatLight,
 }: ReturnType<typeof useSessions>) {
-  const { beats, subdivision, sound, crossBeats, alternateBeats } = settings;
+  const { beats, subdivision, sound, crossBeats, timeSignature, beatUnit } =
+    settings;
   const swing =
     settings.swing ??
     (subdivision === 'swing' ? 0.6 : subdivision === 'shuffle' ? 2 / 3 : 0.5);
   const feel =
     swing === 0.5 ? 'straight' : swing === 2 / 3 ? 'shuffle' : 'swing';
-  const sequence =
-    alternateBeats !== undefined && typeof alternateBeats !== 'number';
+  const signatures =
+    typeof timeSignature === 'string' ? [timeSignature] : timeSignature;
+  const compound = signatures.every(s => /^(6|9|12|15)\/8$/.test(s));
   const layers = crossBeats ? crossBeats + ':' + beats.length : 'off';
   return (
     <>
@@ -64,7 +66,7 @@ export function RhythmOptions({
             <option value="bell">Bell</option>
           </select>
         </label>
-        <label className="menu">
+        <label className="menu layers">
           Polyrhythm
           <select
             className="key"
@@ -79,36 +81,26 @@ export function RhythmOptions({
             ))}
           </select>
         </label>
-        <label className="menu">
-          Alternate bar
-          <select
-            className="key"
-            value={sequence ? 'sequence' : (alternateBeats ?? 0)}
-            onChange={event => {
-              if (event.target.value === 'sequence') {
-                change({
-                  alternateBeats: [beats.length],
-                  crossBeats: undefined,
-                });
-                return;
+        {compound && (
+          <label className="menu">
+            BPM counts
+            <select
+              className="key"
+              value={beatUnit ?? 'dotted-quarter'}
+              onChange={event =>
+                change(
+                  meterSettings(
+                    timeSignature,
+                    event.target.value === 'eighth' ? 'eighth' : undefined
+                  )
+                )
               }
-              const length = Number(event.target.value);
-              change(
-                length
-                  ? { alternateBeats: length, crossBeats: undefined }
-                  : { alternateBeats: undefined }
-              );
-            }}
-          >
-            <option value="0">Off</option>
-            <option value="sequence">Sequence…</option>
-            {Array.from({ length: 12 }, (_, i) => (
-              <option key={i} value={i + 1}>
-                {i + 1} {i ? 'beats' : 'beat'}
-              </option>
-            ))}
-          </select>
-        </label>
+            >
+              <option value="dotted-quarter">Dotted quarter</option>
+              <option value="eighth">Eighth</option>
+            </select>
+          </label>
+        )}
       </div>
       {crossBeats && (
         <div aria-hidden="true" className="voices">
@@ -142,27 +134,17 @@ export function RhythmOptions({
       {feel === 'shuffle' && (
         <p>Shuffle divides each pair in an exact 2:1 ratio.</p>
       )}
-      {sequence && (
-        <MeterSequence
-          key={[beats.length, ...alternateBeats].join()}
-          lengths={[beats.length, ...alternateBeats]}
-          apply={([first, ...rest]) =>
-            change({
-              beats: first === beats.length ? beats : bar(first!),
-              alternateBeats: rest,
-            })
-          }
-        />
+      {crossBeats && (
+        <p>
+          Hear {crossBeats} evenly spaced high clicks against {beats.length}{' '}
+          beats. Both parts meet on beat one.
+        </p>
       )}
-      <p>
-        {crossBeats
-          ? `Hear ${crossBeats} evenly spaced high clicks against ${beats.length} beats. Both parts meet on beat one.`
-          : sequence
-            ? 'Enter at least two bar lengths from 1 to 12, separated by spaces.'
-            : alternateBeats
-              ? `Alternate bars of ${beats.length} and ${alternateBeats} beats at the same pulse.`
-              : 'Choose a second pulse across the bar or change the length of every other bar.'}
-      </p>
+      <MeterSequence
+        key={signatures.join(' ')}
+        initial={signatures.join(' ')}
+        change={change}
+      />
       <label className="toggle">
         Downbeat light
         <input
@@ -178,45 +160,56 @@ export function RhythmOptions({
 }
 
 function MeterSequence({
-  lengths,
-  apply,
+  initial,
+  change,
 }: {
-  lengths: number[];
-  apply: (values: number[]) => void;
+  initial: string;
+  change: ReturnType<typeof useSessions>['change'];
 }) {
-  const [text, setText] = useState(lengths.join(' '));
-  const values = text.trim().split(/[,\s]+/);
-  const valid =
-    values.length >= 2 &&
-    values.every(value => /^(?:[1-9]|1[0-2])$/.test(value));
+  const [text, setText] = useState(initial);
+  const values = text
+    .trim()
+    .replace(/\s*([+/])\s*/g, '$1')
+    .split(/[,\s]+/);
+  const signature = values.length === 1 ? values[0]! : values;
+  let next: ReturnType<typeof meterSettings> | undefined;
+  try {
+    next = meterSettings(signature);
+  } catch {
+    // A partially typed signature must never change playback.
+  }
   return (
-    <form
-      className="save"
-      onSubmit={event => {
-        event.preventDefault();
-        if (valid) apply(values.map(Number));
-      }}
-    >
-      <label>
-        Meter sequence
-        <input
-          type="text"
-          value={text}
-          onChange={event => setText(event.target.value)}
-          aria-invalid={!valid}
-          aria-describedby="meter-hint"
-        />
-        <span className="sr-only" id="meter-hint">
-          Two or more bar lengths from 1 to 12, separated by spaces
-        </span>
-      </label>
-      <button
-        className="key accent"
-        disabled={!valid || values.join(' ') === lengths.join(' ')}
+    <>
+      <form
+        className="save"
+        onSubmit={event => {
+          event.preventDefault();
+          if (next && values.join(' ') !== initial) change(next);
+        }}
       >
-        Apply
-      </button>
-    </form>
+        <label>
+          Time signatures
+          <input
+            type="text"
+            value={text}
+            onChange={event => setText(event.target.value)}
+            aria-invalid={!next}
+            aria-describedby="meter-hint"
+            spellCheck={false}
+          />
+        </label>
+        <button
+          className="key accent"
+          disabled={!next || values.join(' ') === initial}
+        >
+          Apply
+        </button>
+      </form>
+      <p id="meter-hint">
+        Enter one meter or a loop like 4/4 4/4 3/4 5/4. Group accents with
+        2+2+3/8 or 3+2+2/8.
+      </p>
+    </>
   );
 }
 

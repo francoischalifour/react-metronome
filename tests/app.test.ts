@@ -84,9 +84,9 @@ test('app shortcuts respect focus, native controls and the shortcut preference',
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Play' }).waitFor();
 
-  const meter = page.getByRole('combobox', { name: 'Beats per bar' });
+  const meter = page.getByRole('combobox', { name: 'Time signature' });
   await meter.press('5');
-  expect(await meter.inputValue()).toBe('5');
+  expect(await meter.inputValue()).toBe('5/4');
   await meter.press('ArrowDown');
   await page.keyboard.press('Escape');
   expect(await tempo.inputValue()).toBe('129');
@@ -235,7 +235,7 @@ test('the phone gives Play the full row and hides desktop links', async () => {
   await play.tap({ position: { x: 12, y: rect.height - 12 } });
   const stop = page.getByRole('button', { name: 'Stop' });
   await stop.waitFor();
-  expect(await stop.boundingBox()).toEqual(rect);
+  await expect.poll(() => stop.boundingBox()).toEqual(rect);
   await stop.tap();
   await page.keyboard.press('?');
   await page
@@ -291,14 +291,14 @@ test('touch playback and settings survive rotation on a small phone', async () =
   });
   await openApp(page);
   const subdivision = page.getByRole('combobox', { name: 'Clicks per beat' });
-  const beats = page.getByRole('combobox', { name: 'Beats per bar' });
-  await beats.selectOption('2');
+  const beats = page.getByRole('combobox', { name: 'Time signature' });
+  await beats.selectOption('2/4');
   await subdivision.selectOption('3');
   await page.getByRole('button', { name: 'Play' }).tap();
   const stop = page.getByRole('button', { name: 'Stop' });
   await stop.waitFor();
   await page.setViewportSize({ width: 568, height: 320 });
-  expect(await beats.inputValue()).toBe('2');
+  expect(await beats.inputValue()).toBe('2/4');
   expect(await subdivision.inputValue()).toBe('3');
   await page.getByText('Beat 2 / 2', { exact: true }).waitFor();
   expect(
@@ -443,6 +443,73 @@ test('choose a pattern with the keyboard and dismiss the picker without leaving 
   await page.close();
 });
 
+test('restores legacy counts and alternating exercises without changing the pulse', async () => {
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    const settings = {
+      bpm: 110,
+      beats: ['accent', 'regular', 'regular', 'regular', 'regular', 'regular'],
+      subdivision: 1,
+      volume: 70,
+      sound: 'sine',
+      minutes: 0,
+    };
+    localStorage.setItem(
+      'metronome:v1',
+      JSON.stringify({
+        settings,
+        presets: [
+          {
+            name: 'Odd bars',
+            settings: { ...settings, alternateBeats: [4, 3, 5] },
+          },
+        ],
+      })
+    );
+  });
+  await openApp(page);
+  expect(
+    await page.getByRole('combobox', { name: 'Time signature' }).inputValue()
+  ).toBe('6/4');
+  await page.getByRole('button', { name: /Practice/ }).click();
+  await page.getByRole('tab', { name: 'Session' }).click();
+  await page.getByRole('button', { name: /^Odd bars/ }).click();
+  await page.getByRole('tab', { name: 'Rhythm' }).click();
+  expect(
+    await page.getByRole('textbox', { name: 'Time signatures' }).inputValue()
+  ).toBe('6/4 4/4 3/4 5/4');
+  await page.close();
+});
+
+test('counts 6/8 in two or six and displays the current pulse', async () => {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 393, height: 852 },
+  });
+  await openApp(page);
+  await page
+    .getByRole('combobox', { name: 'Time signature' })
+    .selectOption('6/8');
+  expect(await page.getByText('Beat – / 2').isVisible()).toBe(true);
+  expect(
+    await page.getByText('dotted quarter', { exact: true }).first().isVisible()
+  ).toBe(true);
+  await page.getByRole('button', { name: /Practice/ }).tap();
+  await page.getByRole('tab', { name: 'Rhythm' }).tap();
+  await page
+    .getByRole('combobox', { name: 'BPM counts' })
+    .selectOption('eighth');
+  await page.getByRole('button', { name: 'Done' }).tap();
+  expect(await page.getByText('Beat – / 6').isVisible()).toBe(true);
+  expect(
+    await page
+      .getByRole('slider', { name: /Tempo/ })
+      .getAttribute('aria-valuetext')
+  ).toContain('eighth');
+  await page.close();
+});
+
 test('recalls a saved exercise independently from the last used settings', async () => {
   const page = await browser.newPage();
   await openApp(page);
@@ -464,12 +531,11 @@ test('recalls a saved exercise independently from the last used settings', async
   await page.getByLabel('Preset name').fill('Warmup');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('tab', { name: 'Rhythm' }).click();
-  await menu('Alternate bar').selectOption('sequence');
-  const sequence = page.getByRole('textbox', { name: 'Meter sequence' });
-  await sequence.fill('4 4 0 5');
+  const sequence = page.getByRole('textbox', { name: 'Time signatures' });
+  await sequence.fill('4/4 4/4 0/4 5/4');
   const apply = page.getByRole('button', { name: 'Apply' });
   expect(await apply.isDisabled()).toBe(true);
-  await sequence.fill('4 4 3 5');
+  await sequence.fill('4/4 4/4 3/4 5/4');
   await apply.click();
   await menu('Feel').selectOption('swing');
   await page
@@ -482,7 +548,7 @@ test('recalls a saved exercise independently from the last used settings', async
   await page.getByRole('tab', { name: 'Rhythm' }).click();
   expect(await light.isChecked()).toBe(false);
   expect(await menu('Sound').inputValue()).toBe('wood');
-  expect(await sequence.inputValue()).toBe('4 4 3 5');
+  expect(await sequence.inputValue()).toBe('4/4 4/4 3/4 5/4');
   expect(
     await page.getByRole('slider', { name: 'Swing percentage' }).inputValue()
   ).toBe('61');
@@ -595,7 +661,7 @@ test('WebMCP and the instrument share one exercise and transport', async () => {
       run('configure_metronome', {
         bpm: 180,
         polyrhythm: '3:2',
-        alternateBeats: 4,
+        timeSignature: '4/4',
       })
     ).rejects.toThrow();
     expect((await run('get_metronome')).settings).toMatchObject({
@@ -604,7 +670,7 @@ test('WebMCP and the instrument share one exercise and transport', async () => {
       polyrhythm: '3:2',
     });
     const exercise = {
-      alternateBeats: [4, 3, 5],
+      timeSignature: ['4/4', '4/4', '3/4', '5/4'],
       subdivision: 4,
       swing: 0.6,
       practice: {
@@ -616,7 +682,12 @@ test('WebMCP and the instrument share one exercise and transport', async () => {
         omitProbability: 0.1,
       },
     };
-    await run('configure_metronome', { beats: 4, ...exercise });
+    await run('configure_metronome', {
+      timeSignature: '6/8',
+      beatUnit: 'eighth',
+    });
+    expect((await run('get_metronome')).settings.beats).toHaveLength(6);
+    await run('configure_metronome', exercise);
     await expect(
       run('configure_metronome', {
         practice: { playBars: 4, silentBars: 2, stepBpm: 5 },

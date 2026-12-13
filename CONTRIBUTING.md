@@ -51,6 +51,8 @@ Open the app in a browser with [WebMCP](https://developer.chrome.com/docs/ai/web
 - `control_playback()` accepts `start`, `stop` or one `tap` per beat. Check playback status after starting. If the browser blocks audio, press Play in the app.
 - `save_preset()`, `load_preset()` and `delete_preset()` take a preset name. Saving requires a new name. Presets stay in the current browser profile.
 
+Set `timeSignature` to a string such as `"6/8"` or a complete loop such as `["4/4", "4/4", "3/4", "5/4"]`. In 6/8, set `beatUnit` to `"eighth"` for six pulses or `"dotted-quarter"` for two.
+
 For five minutes of three against two at 96 BPM, call `configure_metronome()` with the following input, then start playback separately.
 
 ```json
@@ -63,7 +65,7 @@ Write functions and hooks with parentheses (`start()`, `useMetronome()`) and Rea
 
 ## Releases
 
-The first npm release is `0.1.0`. Until 1.0, breaking changes bump the minor version and fixes bump the patch version.
+Both workspace packages share one version. The first npm release is `0.1.0`. Until 1.0, breaking changes bump the minor version and fixes bump the patch version.
 
 [Release Please](https://github.com/googleapis/release-please) opens a version and changelog PR from Conventional Commits on `main`. Use `feat(app)` or `fix(app)` for app-only changes. The release policy excludes the `app` and legacy `demo` scopes before calculating the library version.
 

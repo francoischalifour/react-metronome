@@ -356,6 +356,11 @@
     margin-inline-start: 0.12em;
     color: #ccc;
   }
+  .knob .beat-unit {
+    font-size: clamp(9px, 4cqi, 12px);
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
   .dial input[type='range'] {
     position: absolute;
     inset: 0;
@@ -482,6 +487,10 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .settings > .menu.beats select {
+    padding-inline: 10px 20px;
+    font-size: 15px;
+  }
   .count {
     position: absolute;
     bottom: 10px;
@@ -796,6 +805,9 @@
     gap: 8px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .practice-settings .layers:last-child {
+    grid-column: 1 / -1;
+  }
   .pads {
     margin-top: 16px;
     gap: 12px 6px;
@@ -811,6 +823,9 @@
     }
     &:has(:nth-child(11)) {
       grid-template-columns: repeat(6, 1fr);
+    }
+    &:has(:nth-child(13)) {
+      grid-template-columns: repeat(4, 1fr);
     }
     & button {
       min-width: 0;
@@ -992,6 +1007,10 @@
     color: var(--legend);
   }
   @media (width < 380px) {
+    .practice-settings .layers,
+    .practice-settings .layers + .menu {
+      grid-column: 1 / -1;
+    }
     .practice .modes label {
       font-size: 10px;
       letter-spacing: 0;

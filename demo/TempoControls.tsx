@@ -37,6 +37,7 @@ const scale = (
 );
 
 interface DialProps {
+  beatUnit: string;
   downbeat: number | undefined;
   bpm: number;
   onChange: (value: number) => void;
@@ -48,6 +49,7 @@ interface TempoControlsProps extends DialProps {
 
 export function TempoControls({
   bpm,
+  beatUnit,
   onChange,
   adjust,
   downbeat,
@@ -55,7 +57,12 @@ export function TempoControls({
   return (
     <section className="tempo" aria-label="Tempo">
       <TempoButton direction={-1} disabled={bpm === minTempo} adjust={adjust} />
-      <TempoDial downbeat={downbeat} bpm={bpm} onChange={onChange} />
+      <TempoDial
+        beatUnit={beatUnit}
+        downbeat={downbeat}
+        bpm={bpm}
+        onChange={onChange}
+      />
       <TempoButton direction={1} disabled={bpm === maxTempo} adjust={adjust} />
     </section>
   );
@@ -131,7 +138,7 @@ function TempoButton({
   );
 }
 
-function TempoDial({ bpm, onChange, downbeat }: DialProps) {
+function TempoDial({ bpm, beatUnit, onChange, downbeat }: DialProps) {
   const input = useRef<HTMLInputElement>(null);
   const drag = useRef<((x: number, y: number) => number) | null>(null);
   // Focus follows a drag so arrow keys keep working, but only keyboard focus shows a ring.
@@ -198,6 +205,9 @@ function TempoDial({ bpm, onChange, downbeat }: DialProps) {
         {downbeat !== undefined && <span key={downbeat} className="downbeat" />}
         <strong>{bpm}</strong>
         <span>BPM</span>
+        {beatUnit !== 'quarter' && (
+          <span className="beat-unit">{beatUnit.replace('-', ' ')}</span>
+        )}
       </div>
       <input
         ref={input}
@@ -206,7 +216,7 @@ function TempoDial({ bpm, onChange, downbeat }: DialProps) {
         min={minTempo}
         max={maxTempo}
         value={bpm}
-        aria-valuetext={`${bpm} BPM`}
+        aria-valuetext={`${bpm} BPM, ${beatUnit.replace('-', ' ')} notes`}
         onChange={event => onChange(event.target.valueAsNumber)}
         onBlur={() => setPointerFocus(false)}
       />

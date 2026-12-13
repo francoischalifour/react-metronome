@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 
 import {
   bar,
+  meterSettings,
   bars,
   durations,
   patterns,
@@ -25,6 +26,8 @@ interface Controls {
     beat: number;
     subBeat: number;
     isGap: boolean;
+    timeSignature: string;
+    beatUnit: string;
     beats: Settings['beats'];
     subdivision: number;
     error?: string;
@@ -75,13 +78,18 @@ const fields = {
     description:
       'High clicks : main beats. Selecting a ratio sets the base pattern.',
   },
-  alternateBeats: {
+  timeSignature: {
     oneOf: [
-      integer(0, 12),
-      { type: 'array', minItems: 1, items: integer(1, 12) },
+      { type: 'string' },
+      { type: 'array', minItems: 1, items: { type: 'string' } },
     ],
     description:
-      'Lengths after the first bar, then repeat. For 4,4,3,5 set beats to 4 and alternateBeats to [4,3,5]. Zero disables.',
+      'One meter (6/8), a grouping (2+2+3/8), or a complete loop like ["4/4","4/4","3/4","5/4"]. Replaces the base pattern.',
+  },
+  beatUnit: {
+    enum: ['dotted-quarter', 'eighth'],
+    description:
+      'Compound eighth meters such as 6/8 default to dotted quarters. Choose eighth to count each eighth note.',
   },
   minutes: {
     enum: durations,
@@ -229,7 +237,8 @@ function configure(session: Controls['session'], input: Input) {
     pattern,
     beats,
     polyrhythm: ratio,
-    alternateBeats,
+    timeSignature,
+    beatUnit,
     practice,
     shortcuts,
     downbeatLight,
@@ -241,11 +250,24 @@ function configure(session: Controls['session'], input: Input) {
     pattern === undefined || (beats === undefined && !layered),
     'Choose one base rhythm.'
   );
-  check(
-    !(alternateBeats && layered),
-    'Choose a polyrhythm or alternating bars.'
-  );
   const next = { ...session.settings };
+  if (timeSignature !== undefined || beatUnit !== undefined) {
+    check(!layered && pattern === undefined, 'Choose one base rhythm.');
+    const meter =
+      timeSignature === undefined ? next.timeSignature : timeSignature;
+    check(
+      typeof meter === 'string' ||
+        (Array.isArray(meter) && meter.every(s => typeof s === 'string')),
+      'Expected a time signature or sequence.'
+    );
+    check(
+      beatUnit === undefined ||
+        beatUnit === 'eighth' ||
+        beatUnit === 'dotted-quarter',
+      'Unknown beat unit.'
+    );
+    Object.assign(next, meterSettings(meter, beatUnit));
+  }
   if (pattern !== undefined) {
     const selected = patterns.find(p => p.name === pattern);
     check(selected, 'Unknown pattern.');
@@ -275,20 +297,14 @@ function configure(session: Controls['session'], input: Input) {
       'Beat count must match the polyrhythm base.'
     );
     if (!layered) next.crossBeats = undefined;
-  }
-  if (alternateBeats !== undefined) {
-    check(
-      (typeof alternateBeats === 'number' &&
-        Number.isInteger(alternateBeats) &&
-        alternateBeats >= 0 &&
-        alternateBeats <= 12) ||
-        (Array.isArray(alternateBeats) &&
-          alternateBeats.length > 0 &&
-          alternateBeats.every(n => Number.isInteger(n) && n >= 1 && n <= 12)),
-      'Expected alternate bar lengths from 1 to 12, or zero to disable.'
-    );
-    next.alternateBeats = alternateBeats || undefined;
-    if (alternateBeats) next.crossBeats = undefined;
+    if (next.beats.length !== baseLength) {
+      check(
+        timeSignature === undefined && beatUnit === undefined,
+        'Beat pattern must match the meter.'
+      );
+      next.timeSignature = next.beats.length + '/4';
+      next.beatUnit = undefined;
+    }
   }
   if (practice !== undefined) {
     check(

@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client';
 
 import { Display } from './Display';
 import { Practice } from './Practice';
-import { RhythmSelect } from './RhythmSelect';
-import { useSessions, bar, cycle } from './sessions';
+import { Subdivision, TimeSignature } from './RhythmSelect';
+import { useSessions, meterSettings, cycle } from './sessions';
 import { Shortcuts } from './Shortcuts';
 import { TempoControls, clampTempo } from './TempoControls';
 import { Timer } from './Timer';
@@ -22,7 +22,8 @@ function App() {
     swing,
     volume,
     practice,
-    alternateBeats,
+    timeSignature,
+    beatUnit,
     crossBeats,
     sound,
     minutes,
@@ -37,6 +38,8 @@ function App() {
     stop,
     bpm: playingBpm,
     beats: playingBeats,
+    timeSignature: playingSignature,
+    beatUnit: playingUnit,
     subdivision: playingSubdivision,
     isGap,
     bar: barNumber,
@@ -46,17 +49,18 @@ function App() {
     subdivision,
     swing,
     volume: volume / 100,
-    alternateBeats,
+    timeSignature,
+    beatUnit,
     crossBeats,
     sound,
     practice,
   });
-  const lengths =
-    typeof alternateBeats === 'number' ? [alternateBeats] : alternateBeats;
-  const alternate =
-    lengths && barNumber > 0
-      ? lengths[((barNumber - 1) % (lengths.length + 1)) - 1]
-      : undefined;
+  const index =
+    typeof timeSignature === 'string' || barNumber === 0
+      ? 0
+      : (barNumber - 1) % timeSignature.length;
+  const expected =
+    typeof timeSignature === 'string' ? timeSignature : timeSignature[index];
   const tempo = practice && 'stepBpm' in practice ? playingBpm : bpm;
   const active = status === 'playing' || status === 'starting';
   function toggle() {
@@ -85,6 +89,8 @@ function App() {
       beat,
       subBeat,
       beats: playingBeats,
+      timeSignature: playingSignature,
+      beatUnit: playingUnit,
       subdivision: playingSubdivision,
       isGap,
     },
@@ -115,8 +121,11 @@ function App() {
         <h1 className="sr-only">Metronome</h1>
         <Display
           beats={playingBeats}
-          pending={(alternate ?? beats.length) !== playingBeats.length}
-          alternate={alternate !== undefined}
+          pending={
+            expected !== playingSignature ||
+            (!index && beats.length !== playingBeats.length)
+          }
+          alternate={index !== 0}
           clock={
             <Timer
               elapsedRef={elapsedRef}
@@ -136,6 +145,7 @@ function App() {
         <output className="sr-only">{message}</output>
         <TempoControls
           bpm={tempo}
+          beatUnit={playingUnit}
           downbeat={downbeat}
           adjust={adjust}
           onChange={value => {
@@ -144,15 +154,11 @@ function App() {
           }}
         />
         <div className="settings">
-          <RhythmSelect
-            setting="beats"
-            value={beats.length}
-            onChange={length =>
-              change({ beats: bar(length), crossBeats: undefined })
-            }
+          <TimeSignature
+            value={playingSignature}
+            onChange={value => change(meterSettings(value))}
           />
-          <RhythmSelect
-            setting="subdivision"
+          <Subdivision
             value={typeof subdivision === 'number' ? subdivision : 2}
             onChange={value =>
               change({
