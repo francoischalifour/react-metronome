@@ -3,6 +3,7 @@
 }
 body {
   --ink: #191919;
+  --legend: #575757;
   --light-key: linear-gradient(165deg, #fff, #eee);
   --dark-key: linear-gradient(#323232, #191919);
   --mono: ui-monospace, Menlo, Consolas, monospace;
@@ -22,6 +23,8 @@ body {
     'Helvetica Neue',
     sans-serif;
   font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 main,
 dialog {
@@ -315,11 +318,19 @@ section button {
   container-type: inline-size;
   align-items: center;
 }
+/* Legends are quieter than the values and controls they name. */
 .settings label,
 .accent {
-  font: 600 13px/1.4 var(--mono);
+  font: 600 12px/1.4 var(--mono);
   text-transform: uppercase;
-  letter-spacing: 0.035em;
+  letter-spacing: 0.06em;
+  color: var(--legend);
+}
+select,
+.volume span,
+.beat-count,
+.subdivision::before {
+  color: var(--ink);
 }
 .menu {
   position: relative;
@@ -623,7 +634,7 @@ select {
 .actions {
   border-top: 1px solid #ccc;
   padding-top: 24px;
-  margin-top: 14px;
+  margin-top: 18px;
 }
 .actions button {
   height: 64px;
@@ -672,6 +683,7 @@ kbd {
 }
 dialog p {
   line-height: 1.55;
+  text-wrap: pretty;
 }
 dialog label {
   gap: 10px;
@@ -723,6 +735,10 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
   footer > button {
     transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
   }
+  /* Steps glide to the new angle; dragging follows the pointer directly. */
+  .dial:not(:active) .knob i {
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
   footer a:active:not(:focus-visible),
   footer > button:active {
     transform: translateY(2px) scale(0.98);
@@ -764,7 +780,7 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
   .display,
   .settings label,
   .accent {
-    font-size: clamp(11px, 3.2vw, 13px);
+    font-size: clamp(11px, 3.2vw, 12px);
   }
   section {
     margin-block: 10px 14px;
@@ -775,7 +791,7 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
     gap: 6px;
   }
   .actions {
-    margin-top: 8px;
+    margin-top: 12px;
     padding-top: 18px;
   }
 }
