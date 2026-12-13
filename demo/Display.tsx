@@ -17,6 +17,8 @@ interface DisplayProps {
   pending: boolean;
   tapping: boolean;
   clock: React.ReactNode;
+  /** Drill progress, empty while stopped, or undefined with no drill on. */
+  progress: string | undefined;
   onBeat: (index: number) => void;
 }
 
@@ -25,6 +27,7 @@ export function Display({
   pending,
   tapping,
   clock,
+  progress,
   onBeat,
 }: DisplayProps) {
   const {
@@ -83,6 +86,12 @@ export function Display({
           </button>
         ))}
       </fieldset>
+      {/* Reserve the line while stopped so starting a drill doesn't shift the dial. */}
+      {progress !== undefined && (
+        <p className="progress" aria-live="off" title={progress || undefined}>
+          {progress}
+        </p>
+      )}
     </div>
   );
 }

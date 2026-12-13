@@ -137,6 +137,69 @@ const initial: Settings = {
   minutes: 0,
 };
 
+function barCount(count: number) {
+  return count === 1 ? '1 bar' : count + ' bars';
+}
+
+/**
+ * Describe each running drill in one line, or undefined when no drill is on.
+ * Mirrors the engine: gap and tempo cycles count from the bar where their
+ * settings last changed, or bar one.
+ */
+export function useDrillProgress(
+  practice: Settings['practice'],
+  { status, bar, bpm, isGap, countInRemaining }: MetronomeSnapshot
+) {
+  const gapKey = practice?.playBars
+    ? practice.playBars + '/' + practice.silentBars
+    : '';
+  // A finished ramp restarts from the change when its target moves.
+  const rampKey = practice?.everyBars
+    ? practice.everyBars + (bpm === practice.targetBpm ? ' done' : '')
+    : '';
+  const [origin, setOrigin] = useState({ gapKey, rampKey, gap: 1, ramp: 1 });
+  const playing = status === 'playing';
+  if (origin.gapKey !== gapKey || origin.rampKey !== rampKey) {
+    const at = playing ? Math.max(bar, 1) : 1;
+    setOrigin({
+      gapKey,
+      rampKey,
+      gap: origin.gapKey === gapKey ? origin.gap : at,
+      ramp: origin.rampKey === rampKey ? origin.ramp : at,
+    });
+  } else if (!playing && (origin.gap !== 1 || origin.ramp !== 1)) {
+    setOrigin({ gapKey, rampKey, gap: 1, ramp: 1 });
+  }
+  if (!practice) return undefined;
+  if (!playing || countInRemaining) return '';
+  const parts = [];
+  if (practice.playBars) {
+    const { playBars, silentBars } = practice;
+    const position = (bar - origin.gap) % (playBars + silentBars);
+    parts.push(
+      isGap
+        ? 'Gaps · click back in ' + barCount(playBars + silentBars - position)
+        : 'Gaps · silent in ' + barCount(playBars - position)
+    );
+  }
+  if (practice.everyBars) {
+    const { everyBars, stepBpm, targetBpm } = practice;
+    if (bpm === targetBpm) parts.push(`Tempo ${bpm} · target reached`);
+    else {
+      const step = Math.min(stepBpm, Math.abs(targetBpm - bpm));
+      const remaining = everyBars - ((bar - origin.ramp) % everyBars);
+      parts.push(
+        `Tempo ${bpm} → ${targetBpm} · ${bpm < targetBpm ? '+' : '−'}${step} in ${barCount(remaining)}`
+      );
+    }
+  }
+  if (practice.omitProbability)
+    parts.push(
+      `Random · ${Math.round(practice.omitProbability * 100)}% skipped`
+    );
+  return parts.join(' · ');
+}
+
 export function metronomeOptions({
   minutes: _minutes,
   volume,

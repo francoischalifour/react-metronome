@@ -10,6 +10,7 @@ import {
   metronomeOptions,
   meterSettings,
   editBeat,
+  useDrillProgress,
 } from './sessions';
 import { Shortcuts } from './Shortcuts';
 import { TempoControls, clampTempo } from './TempoControls';
@@ -75,6 +76,7 @@ function App() {
     start();
   }
   const { tapping, tap } = useTapTempo(changeTempo);
+  const progress = useDrillProgress(practice, playback);
 
   const elapsedRef = useRef(0);
   useWebMCP({ session, start: startPlayback, stop, tap, elapsedRef, playback });
@@ -121,6 +123,7 @@ function App() {
               stop={stop}
             />
           }
+          progress={progress}
           onBeat={beat => change(editBeat(pattern, index, beat))}
           tapping={tapping}
         />

@@ -245,6 +245,15 @@
     }
   }
   /* Accents keep a shape cue above the cell, lit or not. */
+  .progress {
+    margin: 0;
+    min-height: 1lh;
+    font: 600 13px/1.4 var(--mono);
+    color: var(--legend);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .pulses.accent .cell::before {
     content: '';
     position: absolute;
@@ -1292,6 +1301,7 @@
         'info info info' auto
         'dial dial dial' minmax(0, 1fr)
         'meter meter meter' auto
+        'progress progress progress' auto
         'decrease tap increase' auto
         'settings settings settings' auto
         'play play play' auto
@@ -1314,6 +1324,9 @@
     }
     .meter {
       grid-area: meter;
+    }
+    .progress {
+      grid-area: progress;
     }
     .pulses {
       --cell-height: 40px;
