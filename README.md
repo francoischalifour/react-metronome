@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://metronome.francoischalifour.com">
-    <img src="https://github.com/user-attachments/assets/7240c9fd-40f0-4d32-9b8b-cf8833feefce" alt="Open Metronome, shown playing at 140 BPM on beat three" width="60%">
+    <img src="https://github.com/user-attachments/assets/2f6d99ea-5b78-429b-9871-0e72e9636e3a" alt="Open Metronome, shown playing at 140 BPM on beat three" width="60%">
   </a>
 </p>
 
