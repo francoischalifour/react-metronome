@@ -154,7 +154,7 @@ function App() {
         </div>
         <div className="actions">
           <button
-            className="key play"
+            className="key accent"
             onClick={toggle}
             onKeyDown={preventRepeat}
           >

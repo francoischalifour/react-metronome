@@ -111,7 +111,7 @@ export const Practice = memo(function Practice(
       <dialog ref={dialog} aria-labelledby="practice-title">
         <form method="dialog">
           <h2 id="practice-title">Practice</h2>
-          <button className="key play">Done</button>
+          <button className="key accent">Done</button>
         </form>
         <PracticeTabs>
           <>

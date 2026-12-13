@@ -282,11 +282,23 @@ test('practice switches from silent bars to a tempo ladder and resets on stop', 
   const play = page.getByRole('button', { name: 'Play' });
   const stop = page.getByRole('button', { name: 'Stop' });
   await practice.tap();
+  expect(await dialog.boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    ...page.viewportSize(),
+  });
   await dialog.getByRole('button', { name: /Pattern/ }).tap();
   await dialog.getByRole('button', { name: '6/8 · in two' }).tap();
+  await page.setViewportSize({ width: 568, height: 320 });
+  expect(await dialog.boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    ...page.viewportSize(),
+  });
   await dialog.getByText('Gaps', { exact: true }).tap();
   await dialog.getByRole('combobox', { name: 'Play bars' }).selectOption('1');
   await done.tap();
+  await page.setViewportSize({ width: 320, height: 568 });
   expect(
     await page.getByRole('combobox', { name: 'Clicks per beat' }).inputValue()
   ).toBe('3');
