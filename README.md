@@ -22,11 +22,13 @@ The hook accepts an optional `MetronomeOptions` object. You can change any optio
 
 The pulse in beats per minute, from `20` to `400`. Decimals are allowed.
 
-### beatsPerBar
+### beats
 
-> `number` | defaults to `4`
+> `number | readonly ('accent' | 'regular' | 'silent')[]` | defaults to `4`
 
-Number of beats in each bar. Accepts integers from `1` to `16`.
+A count accents beat one. A pattern sets the sound of each beat in order. Both accept 1 to 16 beats per bar. Accents sound at 880 Hz and regular beats at 440 Hz. A silent beat also mutes its subdivisions.
+
+Changing the number of beats takes effect on the next downbeat. The current bar keeps its original pattern and subdivision until then.
 
 ### subdivision
 
@@ -34,11 +36,14 @@ Number of beats in each bar. Accepts integers from `1` to `16`.
 
 Number of evenly spaced clicks per beat, including the click on the beat. Accepts integers from `1` to `4`. Changing this count leaves the pulse unchanged.
 
-### accent
+### practice
 
-> `boolean` | defaults to `true`
+> `{ playBars: number, silentBars: number } | { everyBars: number, stepBpm: number, targetBpm: number }` | optional
 
-Raise the pitch of the downbeat (beat one of each bar) from 440 Hz to 880 Hz.
+- **Gaps** repeat `playBars` bars with the click and `silentBars` bars without it. The pulse continues through the silence.
+- **Tempo training** moves the tempo up or down by `stepBpm` every `everyBars` bars and holds at `targetBpm`. Stopping resets the tempo to `bpm`.
+
+Bar counts are integers from `1` to `64`. The step is a positive integer up to `380`. The target uses the same range as `bpm`. Omit `practice` for a steady click.
 
 ### volume
 
@@ -48,16 +53,21 @@ Gain from `0` (silent) to `1` (full amplitude). Clicks between beats play at hal
 
 ## Return value
 
-| Property  | Description                                                  |
-| --------- | ------------------------------------------------------------ |
-| `status`  | `'stopped'`, `'starting'`, `'playing'`, or `'error'`.        |
-| `beat`    | Beat in the bar, starting at `1`.                            |
-| `subBeat` | Click within the beat, starting at `1`.                      |
-| `start()` | Start on beat one. Call from a user gesture to unlock audio. |
-| `stop()`  | Cancel startup or stop playback.                             |
-| `error`   | The startup `Error`, or `null`.                              |
+| Property      | Description                                                  |
+| ------------- | ------------------------------------------------------------ |
+| `status`      | `'stopped'`, `'starting'`, `'playing'`, or `'error'`.        |
+| `bar`         | Bar number, starting at `1` and including silent bars.       |
+| `bpm`         | Current tempo, including training steps.                     |
+| `beats`       | Ordered beat pattern in the current bar.                     |
+| `subdivision` | Clicks per beat in the current bar.                          |
+| `isGap`       | Whether the current bar is a scheduled silent bar.           |
+| `beat`        | Beat in the bar, starting at `1`.                            |
+| `subBeat`     | Click within the beat, starting at `1`.                      |
+| `start()`     | Start on beat one. Call from a user gesture to unlock audio. |
+| `stop()`      | Cancel startup or stop playback.                             |
+| `error`       | The startup `Error`, or `null`.                              |
 
-Both counters are `0` outside playback. The `start()` and `stop()` functions keep the same identity across renders.
+All three counters are `0` outside playback. The `start()` and `stop()` functions keep the same identity across renders.
 
 ## License
 

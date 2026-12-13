@@ -1,48 +1,70 @@
 import type { useMetronome } from '../src/index';
+import type { Pattern } from './Practice';
 
 interface DisplayProps {
-  beatsPerBar: number;
+  beats: Pattern;
   subdivision: number;
   beat: number;
   subBeat: number;
   status: ReturnType<typeof useMetronome>['status'];
-  accent: boolean;
+  isGap: boolean;
+  pending: boolean;
   tapping: boolean;
+  onBeat: (index: number) => void;
 }
 
 export function Display({
-  beatsPerBar,
+  beats,
   subdivision,
   beat,
   subBeat,
   status,
-  accent,
+  isGap,
+  pending,
   tapping,
+  onBeat,
 }: DisplayProps) {
   return (
     <div className="display">
       <div className="info">
         <output className={tapping ? 'lit' : undefined}>
-          {tapping ? 'Tap again' : status}
+          {tapping
+            ? 'Tap again'
+            : pending
+              ? 'Next bar'
+              : isGap
+                ? 'Silent bar'
+                : status}
         </output>
         <span aria-live="off">
-          Beat {beat || '–'} / {beatsPerBar}
+          Beat {isGap ? '–' : beat || '–'} / {beats.length}
         </span>
       </div>
-      <div className={accent ? 'meter accented' : 'meter'} aria-hidden="true">
-        {Array.from({ length: beatsPerBar }, (_, i) => (
-          <div className="pulses" key={i}>
+      <fieldset className="meter" aria-label="Beats">
+        {beats.map((sound, i) => (
+          <button
+            type="button"
+            className={`pulses ${sound}`}
+            key={i}
+            aria-label={`Beat ${i + 1}, ${sound}`}
+            aria-disabled={pending}
+            onClick={() => {
+              if (!pending) onBeat(i);
+            }}
+          >
             {Array.from({ length: subdivision }, (_, j) => (
               <i
                 key={j}
                 className={
-                  beat === i + 1 && subBeat === j + 1 ? 'active' : undefined
+                  !isGap && beat === i + 1 && subBeat === j + 1
+                    ? 'active'
+                    : undefined
                 }
               />
             ))}
-          </div>
+          </button>
         ))}
-      </div>
+      </fieldset>
     </div>
   );
 }

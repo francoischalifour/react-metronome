@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import { useMetronome } from '../src/index';
 import { Display } from './Display';
+import { Practice, bar, cycle, type Training } from './Practice';
 import { RhythmSelect } from './RhythmSelect';
 import { Shortcuts } from './Shortcuts';
 import { TempoControls, clampTempo } from './TempoControls';
@@ -10,18 +11,30 @@ import { useTapTempo } from './useTapTempo';
 
 function App() {
   const [bpm, setBpm] = useState(120);
-  const [beatsPerBar, setBeatsPerBar] = useState(4);
+  const [beats, setBeats] = useState(() => bar(4));
   const [subdivision, setSubdivision] = useState(1);
   const [volume, setVolume] = useState(70);
-  const [accent, setAccent] = useState(true);
+  const [practice, setPractice] = useState<Training>();
   const [message, setMessage] = useState('');
-  const { status, error, beat, subBeat, start, stop } = useMetronome({
+  const {
+    status,
+    error,
+    beat,
+    subBeat,
+    start,
+    stop,
+    bpm: playingBpm,
+    beats: playingBeats,
+    subdivision: playingSubdivision,
+    isGap,
+  } = useMetronome({
     bpm,
-    beatsPerBar,
+    beats,
     subdivision,
     volume: volume / 100,
-    accent,
+    practice,
   });
+  const tempo = practice && 'stepBpm' in practice ? playingBpm : bpm;
   const active = status === 'playing' || status === 'starting';
   const toggle = active ? stop : start;
   const { tapping, tap } = useTapTempo(changeTempo);
@@ -33,7 +46,7 @@ function App() {
   }
 
   function adjust(delta: number) {
-    changeTempo(bpm + delta);
+    changeTempo(tempo + delta);
   }
 
   return (
@@ -41,17 +54,19 @@ function App() {
       <main>
         <h1 className="sr-only">React Metronome</h1>
         <Display
-          beatsPerBar={beatsPerBar}
-          subdivision={subdivision}
+          beats={playingBeats}
+          pending={beats.length !== playingBeats.length}
+          isGap={isGap}
+          onBeat={index => setBeats(current => cycle(current, index))}
+          subdivision={playingSubdivision}
           beat={beat}
           subBeat={subBeat}
           status={status}
-          accent={accent}
           tapping={tapping}
         />
         <output className="sr-only">{message}</output>
         <TempoControls
-          bpm={bpm}
+          bpm={tempo}
           adjust={adjust}
           onChange={value => {
             setMessage('');
@@ -61,23 +76,23 @@ function App() {
         <div className="settings">
           <RhythmSelect
             setting="beats"
-            value={beatsPerBar}
-            onChange={setBeatsPerBar}
+            value={beats.length}
+            onChange={length => setBeats(bar(length))}
           />
           <RhythmSelect
             setting="subdivision"
             value={subdivision}
             onChange={setSubdivision}
           />
-          <button
-            className="accent"
-            role="switch"
-            aria-checked={accent}
-            onClick={() => setAccent(!accent)}
-            onKeyDown={preventRepeat}
-          >
-            Accent beat 1<span aria-hidden="true">{accent ? 'On' : 'Off'}</span>
-          </button>
+          <Practice
+            beats={beats}
+            subdivision={subdivision}
+            training={practice}
+            bpm={bpm}
+            onBeats={setBeats}
+            onSubdivision={setSubdivision}
+            onTraining={setPractice}
+          />
           <label className="volume">
             Volume <span aria-hidden="true">{volume}%</span>
             <input

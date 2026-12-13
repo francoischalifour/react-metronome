@@ -31,7 +31,7 @@ export function Shortcuts({ toggle, stop, tap, adjust }: ShortcutsProps) {
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
-      guide.current?.open
+      document.querySelector('dialog[open]')
     ) {
       return;
     }

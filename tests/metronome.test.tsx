@@ -19,7 +19,10 @@ test('renders on the server without audio and validates settings', () => {
   for (const options of [
     { bpm: NaN },
     { bpm: 0 },
-    { beatsPerBar: 2.5 },
+    { beats: 2.5 },
+    { beats: [] },
+    { practice: { playBars: 1, silentBars: 0 } },
+    { practice: { everyBars: 2, stepBpm: 0, targetBpm: 120 } },
     { subdivision: 5 },
     { volume: 1.1 },
   ]) {
@@ -73,9 +76,10 @@ async function offlinePage(seconds: number, rate = 48000) {
 // Listen to the rendered output. A quiet gap separates clicks, independent
 // of their envelope, sample rate or the number of sources that played them.
 async function listen(page: Page) {
-  await page.getByText('Start').click();
+  if (await page.getByText('Start').isVisible())
+    await page.getByText('Start').click();
   return page.evaluate(async () => {
-    const audio = await window.offline.startRendering();
+    const audio = await (window.rendered ?? window.offline.startRendering());
     const samples = audio.getChannelData(0);
     const rate = audio.sampleRate;
     const clicks: { time: number; end: number; peak: number; hz: number }[] =
@@ -120,20 +124,20 @@ async function listen(page: Page) {
 }
 
 test.each([
-  { beatsPerBar: 5, subdivision: 3 },
-  { beatsPerBar: 2, subdivision: 3 },
-  { beatsPerBar: 3, subdivision: 2 },
+  { beats: 5, subdivision: 3 },
+  { beats: 2, subdivision: 3 },
+  { beats: 3, subdivision: 2 },
 ])(
-  'keeps a 120 BPM pulse with $beatsPerBar beats per bar and $subdivision clicks per beat',
-  async ({ beatsPerBar, subdivision }) => {
+  'keeps a 120 BPM pulse with $beats beats per bar and $subdivision clicks per beat',
+  async ({ beats, subdivision }) => {
     const page = await offlinePage(3);
     await page.evaluate(options => window.app.render(options), {
       bpm: 120,
-      beatsPerBar,
+      beats,
       subdivision,
     });
     const clicks = await listen(page);
-    const clicksPerBar = beatsPerBar * subdivision;
+    const clicksPerBar = beats * subdivision;
     expect(clicks).toHaveLength(6 * subdivision);
     clicks.forEach(({ time, peak, hz }, i) => {
       expect(Math.abs(time - i / (2 * subdivision))).toBeLessThan(0.001);
@@ -227,7 +231,7 @@ test('ignores a stale resume rejection after cancellation', async () => {
 test('keeps fractional tempo within a millisecond over two minutes', async () => {
   const page = await offlinePage(120);
   await page.evaluate(() =>
-    window.app.render({ bpm: 137.5, beatsPerBar: 7, subdivision: 4 })
+    window.app.render({ bpm: 137.5, beats: 7, subdivision: 4 })
   );
   const clicks = await listen(page);
   expect(clicks).toHaveLength(1100);
@@ -255,9 +259,14 @@ test('recovers the current position after a stall without replaying missed pulse
     '2.2',
   ]);
   await page.evaluate(() =>
-    window.app.render({ bpm: 120, beatsPerBar: 1, subdivision: 1 })
+    window.app.render({ bpm: 120, beats: 1, subdivision: 1 })
   );
-  await page.waitForFunction(() => window.app.events.at(-1) === '1.1');
+  await page.evaluate(async () => {
+    const paused = window.offline.suspend(1.5);
+    await OfflineAudioContext.prototype.resume.call(window.offline);
+    await paused;
+  });
+  await page.getByText('4.1', { exact: true }).waitFor();
   await page.close();
 });
 
@@ -318,9 +327,8 @@ test.each([44100, 48000, 96000])(
     await page.evaluate(() =>
       window.app.render({
         bpm: 400,
-        beatsPerBar: 1,
+        beats: ['regular'],
         subdivision: 4,
-        accent: false,
         volume: 0.5,
       })
     );
@@ -339,7 +347,7 @@ test.each([44100, 48000, 96000])(
 test('volume zero silences all pulses without stopping the clock', async () => {
   const page = await offlinePage(4);
   await page.evaluate(() =>
-    window.app.render({ bpm: 20, beatsPerBar: 16, volume: 0 })
+    window.app.render({ bpm: 20, beats: 16, volume: 0 })
   );
   expect(await listen(page)).toHaveLength(0);
   await page.getByText('2.1', { exact: true }).waitFor();
@@ -377,5 +385,113 @@ test('waits for queued audio before applying a faster visual tempo', async () =>
     '2.1',
     '3.1',
   ]);
+  await page.close();
+});
+test.each([
+  {
+    name: 'backbeats with quiet downbeats and their subdivisions',
+    options: {
+      beats: ['silent', 'regular', 'silent', 'regular'],
+      subdivision: 2,
+    },
+    seconds: 2,
+    times: [0.5, 0.75, 1.5, 1.75],
+  },
+  {
+    name: 'two bars in, one bar out',
+    options: { beats: 1, practice: { playBars: 2, silentBars: 1 } },
+    seconds: 3,
+    times: [0, 0.5, 1.5, 2],
+  },
+  {
+    name: 'tempo increases capped at the target',
+    options: {
+      beats: 1,
+      practice: { everyBars: 2, stepBpm: 60, targetBpm: 200 },
+    },
+    seconds: 2.5,
+    times: [0, 0.5, 1, 4 / 3, 5 / 3, 5 / 3 + 0.3, 5 / 3 + 0.6],
+  },
+  {
+    name: 'a descending tempo exercise',
+    options: {
+      beats: 1,
+      practice: { everyBars: 1, stepBpm: 30, targetBpm: 60 },
+    },
+    seconds: 3,
+    times: [0, 0.5, 0.5 + 2 / 3, 1.5 + 2 / 3],
+  },
+] satisfies {
+  name: string;
+  options: MetronomeOptions;
+  seconds: number;
+  times: number[];
+}[])('plays $name', async ({ options, seconds, times }) => {
+  const page = await offlinePage(seconds);
+  await page.evaluate(options => window.app.render(options), options);
+  const clicks = await listen(page);
+  expect(clicks).toHaveLength(times.length);
+  clicks.forEach(({ time }, i) => expect(time).toBeCloseTo(times[i]!, 3));
+  await page.close();
+});
+
+test('accents 7/8 in groups of two, two and three', async () => {
+  const page = await offlinePage(4);
+  await page.evaluate(() =>
+    window.app.render({
+      beats: [
+        'accent',
+        'regular',
+        'accent',
+        'regular',
+        'accent',
+        'regular',
+        'regular',
+      ],
+    })
+  );
+  const clicks = await listen(page);
+  expect(clicks.map(click => Math.round(click.hz / 440))).toEqual([
+    2, 1, 2, 1, 2, 1, 1, 2,
+  ]);
+  await page.close();
+});
+
+test('finishes the second bar of four before switching to three', async () => {
+  const page = await offlinePage(6);
+  await page.evaluate(() => window.app.render({ beats: 4 }));
+  await page.getByText('Start').click();
+  await page.evaluate(async () => {
+    const paused = window.offline.suspend(2.1);
+    window.rendered = window.offline.startRendering();
+    await paused;
+    window.app.render({ beats: 3 });
+    await OfflineAudioContext.prototype.resume.call(window.offline);
+  });
+  const clicks = await listen(page);
+  expect(clicks).toHaveLength(12);
+  expect(
+    clicks
+      .filter(click => click.hz > 660)
+      .map(click => Math.round(click.time * 2))
+  ).toEqual([0, 4, 8, 11]);
+  await page.close();
+});
+
+test('keeps the gap on schedule when the next bar gets shorter', async () => {
+  const page = await offlinePage(3);
+  await page.evaluate(() =>
+    window.app.render({ beats: 2, practice: { playBars: 1, silentBars: 1 } })
+  );
+  await page.getByText('Start').click();
+  await page.evaluate(async () => {
+    const paused = window.offline.suspend(0.75);
+    window.rendered = window.offline.startRendering();
+    await paused;
+    window.app.render({ beats: 1, practice: { playBars: 1, silentBars: 1 } });
+    await OfflineAudioContext.prototype.resume.call(window.offline);
+  });
+  const clicks = await listen(page);
+  expect(clicks.map(click => Math.round(click.time * 2))).toEqual([0, 1, 3, 5]);
   await page.close();
 });

@@ -1,22 +1,23 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 
-import { play, validate, type Rhythm } from './audio';
-
-export type MetronomeOptions = Partial<Rhythm>;
+import { play, type Position } from './audio';
+import { resolveRhythm, type MetronomeOptions, type Rhythm } from './rhythm';
+export type { MetronomeOptions } from './rhythm';
 
 type Playback =
-  | { status: 'stopped' | 'starting'; beat: 0; subBeat: 0; error: null }
-  | { status: 'playing'; beat: number; subBeat: number; error: null }
-  | { status: 'error'; beat: 0; subBeat: 0; error: Error };
+  | { status: 'stopped' | 'starting'; error: null }
+  | ({ status: 'playing'; error: null } & Position)
+  | { status: 'error'; error: Error };
 
-type Metronome = Playback & {
-  /** Start on beat one. Call from a user gesture to enable audio. */
-  start: () => void;
-  /** Cancel startup or stop playback and reset both counters. */
-  stop: () => void;
-};
+type Metronome = Playback &
+  Position & {
+    /** Start on beat one. Call from a user gesture to enable audio. */
+    start: () => void;
+    /** Cancel startup or stop playback and reset the position. */
+    stop: () => void;
+  };
 
-const idle = { status: 'stopped', beat: 0, subBeat: 0, error: null } as const;
+const idle = { status: 'stopped', error: null } as const;
 
 function createPlayer(publish: (state: Playback) => void) {
   let rhythm: Rhythm;
@@ -56,9 +57,9 @@ function createPlayer(publish: (state: Playback) => void) {
         .resume()
         .then(() => {
           if (context !== audio) return;
-          loop = play(audio, rhythm, (beat, subBeat) => {
+          loop = play(audio, rhythm, position => {
             clearTimeout(timeout);
-            publish({ status: 'playing', beat, subBeat, error: null });
+            publish({ status: 'playing', ...position, error: null });
           });
         })
         .catch(error => {
@@ -97,18 +98,32 @@ const useCommit = typeof window === 'undefined' ? useEffect : useLayoutEffect;
  * while playing and are zero otherwise. Options can change during playback.
  */
 export function useMetronome({
-  bpm = 120,
-  beatsPerBar = 4,
-  subdivision = 1,
-  accent = true,
-  volume = 1,
+  bpm,
+  beats,
+  subdivision,
+  volume,
+  practice,
 }: MetronomeOptions = {}): Metronome {
-  validate({ bpm, beatsPerBar, subdivision, accent, volume });
+  const rhythm = useMemo(
+    () => resolveRhythm({ bpm, beats, subdivision, volume, practice }),
+    [bpm, beats, subdivision, volume, practice]
+  );
   const [state, setState] = useState<Playback>(idle);
   const [player] = useState(() => createPlayer(setState));
-  useCommit(() => {
-    player.configure({ bpm, beatsPerBar, subdivision, accent, volume });
-  }, [player, bpm, beatsPerBar, subdivision, accent, volume]);
+  useCommit(() => player.configure(rhythm), [player, rhythm]);
   useCommit(() => () => player.dispose(), [player]);
-  return { ...state, start: player.start, stop: player.stop };
+  const position =
+    state.status === 'playing'
+      ? state
+      : {
+          ...state,
+          beat: 0,
+          subBeat: 0,
+          bar: 0,
+          isGap: false,
+          bpm: rhythm.bpm,
+          beats: rhythm.beats,
+          subdivision: rhythm.subdivision,
+        };
+  return { ...position, start: player.start, stop: player.stop };
 }

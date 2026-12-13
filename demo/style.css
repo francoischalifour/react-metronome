@@ -116,8 +116,7 @@
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    button.key,
-    .accent span {
+    button.key {
       transition:
         translate 100ms ease-out,
         box-shadow 100ms ease-out;
@@ -172,16 +171,23 @@
   .info output.lit::before {
     background: #181818;
   }
+  fieldset {
+    border: 0;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+  }
   .meter {
-    gap: 6px;
-    height: 12px;
-    margin-top: 6px;
+    height: 44px;
+    margin: -10px -3px -16px;
   }
   .meter,
   .pulses {
     align-items: flex-end;
   }
   .pulses {
+    min-width: 0;
+    padding: 0 3px 16px;
     gap: 1px;
     flex: 1;
     & i {
@@ -197,8 +203,8 @@
       background: var(--ink);
     }
   }
-  /* The accented downbeat stands taller, like the higher click it marks. */
-  .accented .pulses:first-child i:first-child {
+
+  .pulses.accent i:first-child {
     height: 12px;
   }
   .tempo {
@@ -336,7 +342,7 @@
   }
   /* Legends are quieter than the values and controls they name. */
   .settings label,
-  .accent {
+  .practice legend {
     font: 600 12px/1.4 var(--mono);
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -418,132 +424,207 @@
 
   @supports (appearance: base-select) and selector(select::picker(select)) {
     @media (forced-colors: none) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-      select,
-      select::picker(select) {
-        appearance: base-select;
+      @scope (.settings > .menu) {
+        select,
+        select::picker(select) {
+          appearance: base-select;
+        }
+        select {
+          display: flex;
+          align-items: center;
+          white-space: nowrap;
+        }
+        select::picker-icon {
+          display: none;
+        }
+        .menu:has(select:open)::after {
+          transform: translateY(3px) rotate(225deg);
+        }
+        select:open {
+          background: #e4e4e4;
+          box-shadow:
+            inset 0 2px 4px #0002,
+            0 1px white;
+        }
+        select::picker(select) {
+          min-width: max(anchor-size(width), 210px);
+          position-try-order: normal;
+          margin-block: 8px;
+          padding: 8px;
+          border: 0;
+          border-radius: 16px;
+          background: linear-gradient(#f6f6f6, #e6e6e6);
+          box-shadow:
+            inset 0 1px white,
+            0 0 0 1px #0002,
+            0 3px 5px #0002,
+            0 14px 32px -6px #0004;
+          color: var(--ink);
+          font: inherit;
+        }
+        select:open::picker(select) {
+          display: grid;
+          gap: 6px;
+          grid-template-columns: repeat(4, 1fr);
+        }
+        option {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 44px;
+          border-radius: 9px;
+          padding: 0;
+          cursor: pointer;
+          background: var(--light-key);
+          box-shadow:
+            inset 0 1px white,
+            0 1px 2px #0003;
+        }
+        option::checkmark {
+          display: none;
+        }
+        option:hover {
+          background: #ddd;
+        }
+        option:checked {
+          background: var(--dark-key);
+          box-shadow:
+            inset 0 2px 4px #0006,
+            0 1px white;
+          color: white;
+        }
+        option:focus-visible {
+          outline: 2px solid currentColor;
+          outline-offset: -4px;
+        }
       }
-      select {
-        display: flex;
-        align-items: center;
-        white-space: nowrap;
+    }
+  }
+  .pulses.silent i:not(.active) {
+    background: transparent;
+    border: 1px dashed #888;
+    box-shadow: none;
+  }
+  .practice-trigger {
+    width: 100%;
+    justify-content: space-between;
+    padding-inline: clamp(8px, 3cqi, 16px);
+    gap: 4px;
+    font-size: clamp(14px, 4cqi, 16px);
+    min-height: 48px;
+    & span {
+      font: 600 11px var(--mono);
+      text-transform: uppercase;
+      color: var(--legend);
+    }
+  }
+  .practice {
+    & dialog {
+      max-height: calc(100dvh - 24px);
+      --inset: clamp(16px, 5vw, 24px);
+      padding: 0 var(--inset) var(--inset);
+      overscroll-behavior: contain;
+      scroll-padding-block-start: 72px;
+    }
+    & form {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f7f7f7;
+      margin-inline: calc(-1 * var(--inset));
+      padding: 12px var(--inset);
+      border-bottom: 1px solid #0001;
+      & button {
+        margin: 0;
+        width: 80px;
       }
-      select::picker-icon {
-        display: none;
-      }
-      .menu:has(select:open)::after {
-        transform: translateY(3px) rotate(225deg);
-      }
-      select:open {
-        background: #e4e4e4;
-        box-shadow:
-          inset 0 2px 4px #0002,
-          0 1px white;
-      }
-      select::picker(select) {
-        min-width: max(anchor-size(width), 210px);
-        position-try-order: normal;
-        margin-block: 8px;
-        padding: 8px;
-        border: 0;
-        border-radius: 16px;
-        background: linear-gradient(#f6f6f6, #e6e6e6);
-        box-shadow:
-          inset 0 1px white,
-          0 0 0 1px #0002,
-          0 3px 5px #0002,
-          0 14px 32px -6px #0004;
-        color: var(--ink);
-        font: inherit;
-      }
-      select:open::picker(select) {
-        display: grid;
-        gap: 6px;
-        grid-template-columns: repeat(4, 1fr);
-      }
-      option {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 44px;
-        border-radius: 9px;
-        padding: 0;
-        cursor: pointer;
-        background: var(--light-key);
-        box-shadow:
-          inset 0 1px white,
-          0 1px 2px #0003;
-      }
-      option::checkmark {
-        display: none;
-      }
-      option:hover {
-        background: #ddd;
-      }
-      option:checked {
+    }
+    & .menu,
+    & .target {
+      display: block;
+      margin-top: 16px;
+    }
+    & select {
+      padding-inline: 12px 30px;
+    }
+    & fieldset:has(legend) {
+      margin-top: 20px;
+    }
+    & legend {
+      padding: 0;
+    }
+    & p {
+      margin: 12px 0 0;
+      color: var(--legend);
+    }
+    & .target input {
+      width: 100%;
+      height: 44px;
+    }
+  }
+  .pads,
+  .practice-settings,
+  .modes {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pads {
+    margin-top: 12px;
+    gap: 5px;
+    grid-template-columns: repeat(auto-fit, minmax(30px, 1fr));
+    &:has(:nth-child(8)) {
+      grid-template-columns: repeat(4, 1fr);
+    }
+    &:has(:nth-child(10)) {
+      grid-template-columns: repeat(5, 1fr);
+    }
+    &:has(:nth-child(11)) {
+      grid-template-columns: repeat(6, 1fr);
+    }
+    & button {
+      min-width: 0;
+      margin: 0;
+      font: 600 16px var(--mono);
+    }
+    & .accent {
+      --face: var(--dark-key);
+      color: white;
+    }
+    & .silent {
+      box-shadow: none;
+      background: none;
+      border: 1px dashed #888;
+      text-decoration: line-through;
+      color: var(--legend);
+    }
+  }
+  .modes {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-top: 8px;
+    padding: 4px;
+    border-radius: 14px;
+    background: #0001;
+    box-shadow: inset 0 1px 3px #0002;
+    & label {
+      justify-content: center;
+      border-radius: 10px;
+      &:has(:checked) {
         background: var(--dark-key);
-        box-shadow:
-          inset 0 2px 4px #0006,
-          0 1px white;
         color: white;
+        box-shadow: 0 2px 3px #0003;
       }
-      option:focus-visible {
-        outline: 2px solid currentColor;
-        outline-offset: -4px;
+      &:has(:focus-visible) {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
       }
     }
   }
 
-  .accent {
-    -webkit-tap-highlight-color: transparent;
-    justify-self: start;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 5px;
-    margin-top: 8px;
-    padding: 0 0 5px;
-    & span {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      width: 82px;
-      height: 34px;
-      padding-inline: 18px;
-      border-radius: 6px;
-      background: linear-gradient(#393939, #202020);
-      color: white;
-      box-shadow:
-        inset 0 1px #555,
-        0 0 0 1px #111,
-        0 3px #111,
-        0 4px 5px #0003;
-    }
-    & span::before {
-      content: '';
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #666;
-      box-shadow: 0 0 0 2px #111;
-    }
-    &[aria-checked='true'] span::before {
-      background: white;
-      box-shadow:
-        0 0 0 1px #111,
-        0 0 7px #fff9;
-    }
-    &[aria-checked='true'] span,
-    &:active span {
-      translate: 0 2px;
-      box-shadow:
-        inset 0 1px #444,
-        0 0 0 1px #111,
-        0 1px 2px #0004;
-    }
-    &:active span {
-      translate: 0 3px;
-      background: #202020;
-    }
-  }
   .volume {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -738,7 +819,7 @@
     }
     .display,
     .settings label,
-    .accent {
+    .practice legend {
       font-size: clamp(11px, 3.2vw, 12px);
     }
     .tempo {
@@ -784,11 +865,10 @@
       grid-row: 1;
     }
     .settings label,
-    .accent {
+    .practice legend {
       font-size: 11px;
     }
-    .volume,
-    .accent {
+    .volume {
       margin-top: 0;
     }
     .actions {
@@ -842,11 +922,13 @@
       background: Highlight;
       forced-color-adjust: none;
     }
-    .accent span {
-      border: 1px solid ButtonText;
+    .pads .silent,
+    .pulses.silent i {
+      border-style: dashed;
     }
-    .accent span::before {
-      display: none;
+    .pads .accent,
+    .modes label:has(:checked) {
+      outline: 2px solid Highlight;
     }
   }
 }

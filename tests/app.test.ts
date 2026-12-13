@@ -86,8 +86,10 @@ test('app shortcuts respect focus, native controls and the shortcut preference',
   await volume.press('ArrowDown');
   expect(await volume.inputValue()).toBe('69');
   expect(await tempo.inputValue()).toBe('129');
-  await page.getByRole('switch').press('Space');
-  expect(await page.getByRole('switch').isChecked()).toBe(false);
+  await page.getByRole('button', { name: 'Beat 1, accent' }).press('Space');
+  expect(
+    await page.getByRole('button', { name: 'Beat 1, silent' }).isVisible()
+  ).toBe(true);
 
   await page.keyboard.press('t');
   await page.getByRole('status').filter({ hasText: 'Tap again' }).waitFor();
@@ -264,3 +266,42 @@ test('the production app is installable and plays offline', async () => {
     await page.close();
   }
 });
+test('practice switches from silent bars to a tempo ladder and resets on stop', async () => {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 320, height: 568 },
+  });
+  await openApp(page);
+  const practice = page.getByRole('button', { name: /Practice/ });
+  const dialog = page.getByRole('dialog', { name: 'Practice' });
+  const done = dialog.getByRole('button', { name: 'Done' });
+  const play = page.getByRole('button', { name: 'Play' });
+  const stop = page.getByRole('button', { name: 'Stop' });
+  await practice.tap();
+  await dialog
+    .getByRole('combobox', { name: 'Pattern' })
+    .selectOption({ label: '6/8 · in two' });
+  await dialog.getByText('Gaps', { exact: true }).tap();
+  await dialog.getByRole('combobox', { name: 'Play bars' }).selectOption('1');
+  await done.tap();
+  expect(
+    await page.getByRole('combobox', { name: 'Clicks per beat' }).inputValue()
+  ).toBe('3');
+  await play.tap();
+  await page.getByText('Silent bar', { exact: true }).waitFor();
+  await page.getByText('Beat 1 / 2', { exact: true }).waitFor();
+  await stop.tap();
+  await practice.tap();
+  await dialog.getByText('Tempo', { exact: true }).tap();
+  await dialog
+    .getByRole('combobox', { name: 'Every (bars)' })
+    .selectOption('1');
+  await done.tap();
+  await play.tap();
+  const tempo = page.getByRole('slider', { name: /Tempo/ });
+  await expect.poll(() => tempo.inputValue(), { timeout: 2500 }).toBe('125');
+  await stop.tap();
+  expect(await tempo.inputValue()).toBe('120');
+  await page.close();
+}, 10000);
