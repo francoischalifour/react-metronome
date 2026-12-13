@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-// Taps further apart than this start a new count.
-const resetAfter = 2000;
+// Allow some variation around the slowest dial setting (30 BPM).
+const resetAfter = 2500;
 
 /** Average the last five taps into a tempo. */
 export function useTapTempo(onTempo: (tempo: number) => void) {

@@ -459,6 +459,33 @@ test('app shortcuts respect focus, native controls and the shortcut preference',
   await page.close();
 });
 
+test('tap tempo follows the press, independent of how long each tap lasts', async () => {
+  const page = await browser.newPage();
+  await page.clock.install();
+  await openApp(page);
+  await page.clock.pauseAt(new Date(Date.now() + 3000));
+  const bpm = page.getByRole('slider', { name: /Tempo/ });
+  await page.keyboard.press('ArrowUp');
+  await page.getByRole('button', { name: 'Tap tempo' }).hover();
+  await page.mouse.down();
+  await page.clock.runFor(50);
+  await page.mouse.up();
+  await page.clock.runFor(450);
+  await page.mouse.down();
+  await page.clock.runFor(150);
+  await page.mouse.up();
+  expect(await bpm.inputValue()).toBe('120');
+  await page.clock.runFor(350);
+  await page.keyboard.press('t');
+  expect(await bpm.inputValue()).toBe('120');
+  await page.clock.runFor(3000);
+  await page.keyboard.press('t');
+  await page.clock.runFor(2010);
+  await page.keyboard.press('t');
+  expect(await bpm.inputValue()).toBe('30');
+  await page.close();
+});
+
 test('tempo buttons step by ten with Shift or Command and stop at the limits', async () => {
   const page = await browser.newPage();
   await openApp(page);

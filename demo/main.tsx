@@ -101,7 +101,21 @@ function App() {
             </svg>
             {status === 'starting' ? 'Cancel' : active ? 'Stop' : 'Play'}
           </button>
-          <button onClick={tap} onKeyDown={preventRepeat}>
+          <button
+            onPointerDown={event => {
+              if (event.isPrimary && event.button === 0) tap();
+            }}
+            onKeyDown={event => {
+              if (event.key === ' ' || event.key === 'Enter') {
+                event.preventDefault();
+                if (!event.repeat) tap();
+              }
+            }}
+            onClick={event => {
+              // Assistive technology can activate a button without a press.
+              if (event.detail === 0) tap();
+            }}
+          >
             <svg
               aria-hidden="true"
               width="22"
