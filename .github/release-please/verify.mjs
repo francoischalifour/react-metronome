@@ -6,9 +6,6 @@ import { loadManifest } from './manifest.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
-const baseline = JSON.parse(
-  await read('.github/.release-please-manifest.json')
-)['.'];
 const commit = (message, file = 'demo/main.tsx') => ({
   sha: 'a'.repeat(40),
   message,
@@ -21,7 +18,10 @@ const appChanges = [
 ];
 
 // Exercise real manifest parsing, versioning and changelog generation offline.
-async function proposals(commits, { firstRelease = false } = {}) {
+async function proposals(
+  commits,
+  { firstRelease = false, baseline = '0.1.0' } = {}
+) {
   const config = JSON.parse(await read('.github/release-please-config.json'));
   const sha = firstRelease ? config['bootstrap-sha'] : 'b'.repeat(40);
   const github = {
@@ -30,7 +30,10 @@ async function proposals(commits, { firstRelease = false } = {}) {
       repo: 'react-metronome',
       defaultBranch: 'main',
     },
-    getFileJson: async path => JSON.parse(await read(path)),
+    getFileJson: async path =>
+      path.endsWith('manifest.json')
+        ? { '.': firstRelease ? '0.0.0' : baseline }
+        : JSON.parse(await read(path)),
     getFileContentsOnBranch: async path => ({
       parsedContent: await read(path),
     }),
@@ -59,8 +62,7 @@ test('a library fix bumps the patch version and omits app changes', async () => 
     ...appChanges,
     commit('fix: preserve timing', 'src/audio.ts'),
   ]);
-  const [major, minor, patch] = baseline.split('.').map(Number);
-  const version = `${major}.${minor}.${patch + 1}`;
+  const version = '0.1.1';
   assert.equal(pr.version.toString(), version);
   const update = pr.updates.find(update => update.path === 'package.json');
   assert.equal(
@@ -72,11 +74,16 @@ test('a library fix bumps the patch version and omits app changes', async () => 
   assert.doesNotMatch(pr.body.toString(), /tempo dial|spacing|remove buttons/);
 });
 
-test('the first breaking library change proposes a major release without an existing tag', async () => {
-  const [pr] = await proposals(
-    [commit('feat!: replace the component with a hook', 'src/index.ts')],
-    { firstRelease: true }
-  );
-  const major = Number(baseline.split('.')[0]);
-  assert.equal(pr.version.toString(), `${major + 1}.0.0`);
+test('the first release starts at 0.1.0 and breaking changes bump the minor before 1.0', async () => {
+  const changes = [
+    commit('feat!: replace the component with a hook', 'src/index.ts'),
+  ];
+  for (const [options, expected] of [
+    [{ firstRelease: true }, '0.1.0'],
+    [{ baseline: '0.1.0' }, '0.2.0'],
+    [{ baseline: '1.0.0' }, '2.0.0'],
+  ]) {
+    const [pr] = await proposals(changes, options);
+    assert.equal(pr.version.toString(), expected);
+  }
 });
