@@ -186,7 +186,7 @@ button[aria-disabled='true'] {
 .pulses i.active {
   background: var(--ink);
 }
-/* The accented downbeat stands taller, like the louder click it marks. */
+/* The accented downbeat stands taller, like the higher click it marks. */
 .accented .pulses:first-child i:first-child {
   height: 12px;
 }
@@ -328,8 +328,7 @@ section button {
 }
 select,
 .volume span,
-.beat-count,
-.subdivision::before {
+.count {
   color: var(--ink);
 }
 .menu {
@@ -354,80 +353,51 @@ select {
   width: 100%;
   height: 48px;
   margin-top: 8px;
-  padding-inline: var(--icon-space, 14px) 30px;
+  padding-inline: 52px 30px;
   font:
     500 16px -apple-system,
     BlinkMacSystemFont,
     'Helvetica Neue',
     sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
-.beat-count,
-.subdivision::before {
+.count {
   position: absolute;
   bottom: 10px;
   left: 10px;
   height: 28px;
   z-index: 1;
   pointer-events: none;
-}
-.beat-count {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 1px;
   width: 35px;
 }
-.beat-count i {
+.count i {
   width: 4px;
   height: 10px;
   background: currentColor;
   border-radius: 0.5px;
 }
-.beats select {
-  --icon-space: 52px;
-  font-variant-numeric: tabular-nums;
+.subdivision .count {
+  gap: 3px;
 }
-
-@supports (mask: none) and selector(:has(*)) {
-  .subdivision:has(option[value='1']:checked),
-  .subdivision option[value='1'] {
-    --notation: url('../notation/quarter.svg');
-  }
-  .subdivision:has(option[value='2']:checked),
-  .subdivision option[value='2'] {
-    --notation: url('../notation/eighths.svg');
-  }
-  .subdivision:has(option[value='3']:checked),
-  .subdivision option[value='3'] {
-    --notation: url('../notation/triplets.svg');
-  }
-  .subdivision:has(option[value='4']:checked),
-  .subdivision option[value='4'] {
-    --notation: url('../notation/sixteenths.svg');
-  }
-
-  .subdivision::before,
-  .subdivision option::before {
-    content: '';
-    width: 35px;
-    height: 28px;
-    background: currentColor;
-    mask: var(--notation) center / contain no-repeat;
-    pointer-events: none;
-  }
-  .subdivision select {
-    --icon-space: 52px;
-  }
+.subdivision .count i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
 }
-
-@container (width < 435px) {
-  .beat-count,
-  .subdivision::before {
-    display: none;
-  }
+.subdivision .count i + i {
+  opacity: 0.5;
+}
+@container (width < 350px) {
   .menu select {
-    padding-inline: 10px 24px;
+    padding-inline: 46px 24px;
+  }
+  .count {
+    left: 7px;
   }
   .menu::after {
     right: 11px;
@@ -476,14 +446,15 @@ select {
     select:open::picker(select) {
       display: grid;
       gap: 6px;
+      grid-template-columns: repeat(4, 1fr);
     }
     option {
       display: flex;
       align-items: center;
-      gap: 8px;
+      justify-content: center;
       min-height: 44px;
       border-radius: 9px;
-      padding-inline: 10px;
+      padding: 0;
       cursor: pointer;
       background: var(--light-key);
       box-shadow:
@@ -491,8 +462,7 @@ select {
         0 1px 2px #0003;
     }
     option::checkmark {
-      order: 1;
-      margin-left: auto;
+      display: none;
     }
     option:hover {
       background: #ddd;
@@ -507,19 +477,6 @@ select {
     option:focus-visible {
       outline: 2px solid currentColor;
       outline-offset: -4px;
-    }
-    .subdivision select::picker(select) {
-      min-width: max(anchor-size(width), 236px);
-    }
-    .beats select:open::picker(select) {
-      grid-template-columns: repeat(4, 1fr);
-    }
-    .beats option {
-      justify-content: center;
-      padding: 0;
-    }
-    .beats option::checkmark {
-      display: none;
     }
   }
 }
@@ -795,11 +752,6 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
     padding-top: 18px;
   }
 }
-@media (max-width: 400px), (max-height: 540px) and (min-width: 560px) {
-  .settings {
-    grid-template-columns: minmax(0, 1fr) minmax(160px, 1fr);
-  }
-}
 @media (max-height: 540px) and (min-width: 560px) {
   main {
     width: min(100%, 960px);
@@ -864,8 +816,7 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
   .menu select {
     padding-inline: 3px;
   }
-  .subdivision::before,
-  .beat-count,
+  .count,
   .menu::after {
     display: none;
   }

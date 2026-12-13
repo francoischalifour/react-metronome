@@ -537,7 +537,7 @@ test('touch playback and settings survive rotation on a small phone', async () =
     viewport: { width: 320, height: 568 },
   });
   await openApp(page);
-  const subdivision = page.getByRole('combobox', { name: 'Subdivision' });
+  const subdivision = page.getByRole('combobox', { name: 'Clicks per beat' });
   expect(
     await subdivision.evaluate(el => getComputedStyle(el).appearance)
   ).not.toBe('base-select');
