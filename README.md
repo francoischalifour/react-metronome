@@ -1,73 +1,39 @@
 # React Metronome
 
-React Metronome is a browser app for practicing rhythm. Tap in a tempo, follow the beat strip and change the meter or subdivision while you play.
-
-The app runs on [`useMetronome`](#use-the-hook), a React hook you can use to build your own controls.
+[Open the metronome](https://metronome.francoischalifour.com) to practice in your browser, or build your own with [`useMetronome`](#use-the-hook).
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/7240c9fd-40f0-4d32-9b8b-cf8833feefce" alt="Desktop metronome playing at 140 BPM with beat three lit" width="60%">
-  <img src="https://github.com/user-attachments/assets/12b13c66-a1f1-441c-9793-ed9dcee07180" alt="Mobile metronome with a tempo dial, beat and subdivision menus, volume fader and tap tempo" width="29%">
+  <a href="https://metronome.francoischalifour.com">
+    <img src="https://github.com/user-attachments/assets/7240c9fd-40f0-4d32-9b8b-cf8833feefce" alt="Open React Metronome, shown playing at 140 BPM on beat three" width="60%">
+  </a>
 </p>
 
-## Run the app locally
-
-Use a browser with Web Audio. Install Bun and Node.js 24+ and run these commands from the repository root.
-
-```sh
-bun install --frozen-lockfile
-```
-
-```sh
-bun run dev
-```
-
-Open the URL printed by Bun. Tap a few beats to set the tempo, turn the dial by its rim, or drag the number up or down. Click − or + to change the tempo by one BPM. Hold Shift or Command while clicking for steps of ten. Try five beats per bar with triplets and listen for the higher click every 15 pulses.
-
-Press `?` or use the keyboard button to see or disable page shortcuts. With the page focused, use Space to play or stop, Escape to stop, and T to tap a tempo. The up and down arrows change the tempo by one BPM. Hold Shift for steps of ten. Focused buttons, sliders and native menus keep their usual keyboard behavior.
-
-The app starts at 70% volume. Turn the volume down to zero for a visual pulse, or switch off **Accent beat 1** for an even pitch across the bar.
+Press **Space** to play or stop, tap **T** to set the tempo, or press **?** for all shortcuts.
 
 ## Use the hook
 
-The `@francoischalifour/react-metronome` library requires React 16.8 or later. Web Audio loops a synthesized measure independently of React. No samples to download, worker scripts or runtime dependencies beyond React.
+`useMetronome` requires React 16.8 or later. Web Audio plays the clicks independently of React renders.
 
 ```tsx
-import { useState } from 'react';
 import { useMetronome } from '@francoischalifour/react-metronome';
 
-export function Practice() {
-  const [tempo, setTempo] = useState(120);
-  const { beat, status, start, stop, error } = useMetronome({
-    tempo,
-    beatsPerMeasure: 5,
-    subdivision: 3,
-  });
-
+export function Metronome() {
+  const { beat, status, start, stop, error } = useMetronome({ tempo: 120 });
   const active = status === 'playing' || status === 'starting';
 
   return (
     <>
-      <label>
-        {tempo} BPM
-        <input
-          type="range"
-          min={40}
-          max={240}
-          value={tempo}
-          onChange={event => setTempo(event.target.valueAsNumber)}
-        />
-      </label>
-      <button onClick={active ? stop : start}>
-        {status === 'starting' ? 'Cancel' : active ? 'Stop' : 'Play'}
+      <button type="button" onClick={active ? stop : start}>
+        {active ? 'Stop' : 'Play'}
       </button>
-      <span>{beat} / 5</span>
+      <span>{beat || '–'} / 4</span>
       {error && <p role="alert">{error.message}</p>}
     </>
   );
 }
 ```
 
-Call `start()` from a user gesture so the browser can unlock audio. The hook creates an audio context on demand and closes it on stop or unmount. Server rendering needs no browser globals. In a React Server Components app, put the hook in a client component.
+Call `start()` from a user gesture to unlock audio. The hook closes the audio context when you stop playback or unmount the component. If you use React Server Components, put the hook in a client component.
 
 ## Options
 
@@ -139,19 +105,20 @@ The display uses the browser's [output timestamp](https://developer.mozilla.org/
 
 ## Development
 
-Install the browser once for the Web Audio tests.
+Use Bun and Node.js 24 or later. Run these commands from the repository root, then open the URL Bun prints.
+
+```sh
+bun install --frozen-lockfile
+bun run dev
+```
+
+Install Chromium once for the Web Audio tests.
 
 ```sh
 bun x playwright install chromium
 ```
 
-Build both package formats, typecheck, lint, check formatting and unused code, then run Vitest against the built package.
-
-```sh
-bun run check
-```
-
-The browser tests use Chromium's offline audio renderer to measure individual click positions and live audio contexts to exercise playback and cancellation.
+Run `bun run check` to build the package, check types and formatting, lint, find unused code, and run the tests.
 
 ## Releases
 
