@@ -75,7 +75,7 @@ function App() {
     if (audioSession) audioSession.type = 'playback';
     start();
   }
-  const { tapping, tap } = useTapTempo(changeTempo);
+  const { tapping, label: tapLabel, tap } = useTapTempo(changeTempo);
   const progress = useDrillProgress(practice, playback);
 
   const elapsedRef = useRef(0);
@@ -94,6 +94,7 @@ function App() {
     const next = clampTempo(value);
     change({ bpm: next });
     setMessage(`${next} beats per minute`);
+    return next;
   }
 
   function adjust(delta: number) {
@@ -172,6 +173,7 @@ function App() {
           </button>
           <button
             className="key tap"
+            aria-label="Tap tempo"
             onPointerDown={event => {
               if (event.isPrimary && event.button === 0) tap();
             }}
@@ -189,7 +191,7 @@ function App() {
               if (event.detail === 0) tap();
             }}
           >
-            Tap tempo
+            {tapLabel}
           </button>
         </div>
         {error && <p role="alert">{error.message}</p>}
