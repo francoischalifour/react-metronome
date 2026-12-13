@@ -200,20 +200,11 @@ section button {
 .dial:active {
   cursor: grabbing;
 }
-.dial::before {
-  content: '';
+.scale {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
-  background: repeating-conic-gradient(
-    from -135deg,
-    #666 0deg 0.6deg,
-    transparent 0.6deg 5deg
-  );
-  mask:
-    radial-gradient(closest-side, transparent 93%, black 94%),
-    conic-gradient(from -135deg, black 270.6deg, transparent 271deg);
-  mask-composite: intersect;
+  width: 100%;
+  color: #666;
 }
 .knob {
   position: relative;

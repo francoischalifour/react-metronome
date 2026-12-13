@@ -419,6 +419,28 @@ test('playground shortcuts respect focus, native controls and the shortcut prefe
   await page.close();
 });
 
+test('tempo buttons step by ten with Shift or Command and stop at the limits', async () => {
+  const page = await browser.newPage();
+  await openPlayground(page);
+  const tempo = page.getByRole('slider', { name: /Tempo/ });
+  const plus = page.getByRole('button', { name: 'Increase tempo' });
+  const minus = page.getByRole('button', { name: 'Decrease tempo' });
+  await plus.click();
+  await plus.click({ modifiers: ['Shift'] });
+  expect(await tempo.inputValue()).toBe('131');
+  await minus.click({ modifiers: ['Meta'] });
+  expect(await tempo.inputValue()).toBe('121');
+  await tempo.press('Home');
+  await plus.click();
+  await minus.click({ modifiers: ['Shift'] });
+  expect(await tempo.inputValue()).toBe('30');
+  await tempo.press('End');
+  await minus.click();
+  await plus.click({ modifiers: ['Meta'] });
+  expect(await tempo.inputValue()).toBe('300');
+  await page.close();
+});
+
 test('turning the rim and dragging the readout adjust tempo without jumping', async () => {
   const page = await browser.newPage();
   await openPlayground(page);

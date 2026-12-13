@@ -143,6 +143,7 @@ export function Shortcuts({ toggle, stop, tap, adjust }: ShortcutsProps) {
             </dd>
           </div>
         </dl>
+        <p>Hold Shift or Command while clicking − or + to adjust by 10 BPM.</p>
         <p>
           Space activates the focused button. Arrow keys adjust the focused
           slider or menu. Shortcuts pause while a menu has focus.

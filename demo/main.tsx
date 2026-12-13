@@ -5,14 +5,7 @@ import { useMetronome } from '../src/index';
 import { Display } from './Display';
 import { RhythmSelect } from './RhythmSelect';
 import { Shortcuts } from './Shortcuts';
-
-const minTempo = 30;
-const maxTempo = 300;
-const degreesPerBpm = 270 / (maxTempo - minTempo);
-
-function clampTempo(value: number) {
-  return Math.min(maxTempo, Math.max(minTempo, value));
-}
+import { TempoControls, clampTempo } from './TempoControls';
 
 function App() {
   const [tempo, setTempo] = useState(120);
@@ -70,37 +63,14 @@ function App() {
           status={status}
         />
         <output className="sr-only">{message}</output>
-        <section aria-label="Tempo">
-          <button
-            aria-label="Decrease tempo"
-            aria-disabled={tempo === minTempo}
-            onClick={() => adjust(-1)}
-          >
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
-              <path d="M3 12h18" stroke="currentColor" strokeWidth="2" />
-            </svg>
-          </button>
-          <TempoDial
-            tempo={tempo}
-            onChange={value => {
-              setMessage('');
-              setTempo(value);
-            }}
-          />
-          <button
-            aria-label="Increase tempo"
-            aria-disabled={tempo === maxTempo}
-            onClick={() => adjust(1)}
-          >
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
-              <path
-                d="M3 12h18M12 3v18"
-                stroke="currentColor"
-                strokeWidth="2"
-              />
-            </svg>
-          </button>
-        </section>
+        <TempoControls
+          tempo={tempo}
+          adjust={adjust}
+          onChange={value => {
+            setMessage('');
+            setTempo(value);
+          }}
+        />
         <div className="settings">
           <RhythmSelect setting="beats" value={beats} onChange={setBeats} />
           <RhythmSelect
@@ -174,89 +144,6 @@ function App() {
         </a>
       </footer>
     </>
-  );
-}
-
-function TempoDial({
-  tempo,
-  onChange,
-}: {
-  tempo: number;
-  onChange: (value: number) => void;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  const drag = useRef<((x: number, y: number) => number) | null>(null);
-  const angle = (tempo - minTempo) * degreesPerBpm - 135;
-
-  function startDrag(event: React.PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary || event.button !== 0 || drag.current) return;
-    event.preventDefault();
-    input.current?.focus({ preventScroll: true });
-    const target = event.currentTarget;
-    target.setPointerCapture(event.pointerId);
-    const rect = target.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const { clientX, clientY } = event;
-
-    // Scrub the readout in a straight line or turn the outer ring.
-    if (Math.hypot(clientX - cx, clientY - cy) < rect.width * 0.3) {
-      drag.current = (x, y) => tempo + x - clientX + clientY - y;
-      return;
-    }
-    let previous: number | undefined = Math.atan2(clientY - cy, clientX - cx);
-    let value = tempo;
-    drag.current = (x, y) => {
-      // Angle is unstable near the center. Resume on the other side without a jump.
-      if (Math.hypot(x - cx, y - cy) < rect.width * 0.15) {
-        previous = undefined;
-        return value;
-      }
-      const current = Math.atan2(y - cy, x - cx);
-      const delta = current - (previous ?? current);
-      // Take the short arc across the atan2 discontinuity.
-      const radians = Math.atan2(Math.sin(delta), Math.cos(delta));
-      previous = current;
-      value = clampTempo(value + (radians * 180) / Math.PI / degreesPerBpm);
-      return value;
-    };
-  }
-
-  return (
-    <div
-      className="dial"
-      onPointerDown={startDrag}
-      onLostPointerCapture={event => {
-        if (event.isPrimary) drag.current = null;
-      }}
-      onPointerMove={event => {
-        if (
-          !event.isPrimary ||
-          !drag.current ||
-          !event.currentTarget.hasPointerCapture(event.pointerId)
-        )
-          return;
-        onChange(
-          clampTempo(Math.round(drag.current(event.clientX, event.clientY)))
-        );
-      }}
-    >
-      <div className="knob" aria-hidden="true">
-        <i style={{ transform: `rotate(${angle}deg)` }} />
-        <strong>{tempo}</strong>
-        <span>BPM</span>
-      </div>
-      <input
-        ref={input}
-        aria-label="Tempo in beats per minute"
-        type="range"
-        min={minTempo}
-        max={maxTempo}
-        value={tempo}
-        aria-valuetext={`${tempo} BPM`}
-        onChange={event => onChange(event.target.valueAsNumber)}
-      />
-    </div>
   );
 }
 
