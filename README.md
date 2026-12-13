@@ -12,9 +12,13 @@
 
 `@francoischalifour/react-metronome` exports `useMetronome()` and the `MetronomeOptions` type. The hook requires React 16.8 or later.
 
+## `createMetronome()`
+
+Import `createMetronome()` from `@francoischalifour/react-metronome/core` to use Web Audio without React. Pass initial options and an optional callback for playback changes. Read `getSnapshot()` at any time for the same state as the hook. Call `configure()` with a complete options object to replace the settings. Omitted options return to their defaults. Call `stop()` to release audio resources.
+
 ## Options
 
-The hook accepts an optional `MetronomeOptions` object. You can change any option during playback. Invalid numeric values throw a `RangeError` during render.
+Both entry points accept an optional `MetronomeOptions` object. You can change any option during playback. Invalid numeric values throw a `RangeError` when supplied.
 
 ### bpm
 

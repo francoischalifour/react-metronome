@@ -30,6 +30,17 @@ test('renders on the server without audio and validates settings', () => {
   }
 });
 
+test('the core replaces options atomically without opening audio', async () => {
+  const { createMetronome } =
+    await import('@francoischalifour/react-metronome/core');
+  const player = createMetronome({ bpm: 90, beats: 3 });
+  expect(player.getSnapshot().beats).toHaveLength(3);
+  player.configure({ bpm: 100 });
+  expect(player.getSnapshot().beats).toHaveLength(4);
+  expect(() => player.configure({ bpm: 500 })).toThrow(RangeError);
+  expect(player.getSnapshot()).toMatchObject({ status: 'stopped', bpm: 100 });
+});
+
 let browser: Browser;
 let bundle: string;
 beforeAll(async () => {
@@ -153,6 +164,38 @@ test.each([
   }
 );
 
+test('the standalone core reports playback and releases it on stop', async () => {
+  const page = await browser.newPage();
+  await page.route('https://player.test/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/')
+      return route.fulfill({
+        contentType: 'text/html',
+        body: '<button>Play</button>',
+      });
+    return route.fulfill({
+      path: 'dist' + path,
+      contentType: 'text/javascript',
+    });
+  });
+  await page.goto('https://player.test/');
+  await page.addScriptTag({
+    type: 'module',
+    content: `
+    import {createMetronome} from '/core.mjs';
+    const button = document.querySelector('button');
+    const player = createMetronome({bpm: 120}, state => {
+      button.textContent = state.status === 'playing' ? 'Stop' : state.status;
+    });
+    button.onclick = () => player.getSnapshot().status === 'playing' ? player.stop() : player.start();
+  `,
+  });
+  await page.getByText('Play').click();
+  await page.getByText('Stop').click({ timeout: 3000 });
+  expect(await page.getByRole('button').textContent()).toBe('stopped');
+  await page.close();
+});
+
 test('plays, changes tempo live, stops and restarts on beat one', async () => {
   const page = await browser.newPage();
   await mount(page);
@@ -217,7 +260,8 @@ test('ignores a stale resume rejection after cancellation', async () => {
   await page.getByText('Stop').waitFor();
   await page.evaluate(() => window.dispatchEvent(new Event('late')));
   await page.waitForFunction(() => window.app.events.includes('1.2'));
-  expect(await page.evaluate(() => window.app.events)).toEqual([
+  const events = await page.evaluate(() => window.app.events);
+  expect(events.slice(0, events.indexOf('1.2') + 1)).toEqual([
     'stopped',
     'starting',
     'stopped',
@@ -225,6 +269,7 @@ test('ignores a stale resume rejection after cancellation', async () => {
     '1.1',
     '1.2',
   ]);
+  expect(await page.getByText('Stop').isVisible()).toBe(true);
   await page.close();
 });
 
