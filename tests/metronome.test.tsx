@@ -1054,3 +1054,22 @@ test('a live tempo edit lets the current sample finish without replaying it', as
   expect(clicks[1]!.time).toBeCloseTo(0.9, 2);
   await page.close();
 });
+
+test('repeating bars keep their distinct accents and pitch across a tempo step', async () => {
+  const page = await offlinePage(3.2);
+  await page.evaluate(() =>
+    window.app.render({
+      bpm: 120,
+      timeSignature: ['1/4', '1/4'],
+      pattern: [['regular'], ['accent']],
+      practice: { everyBars: 4, stepBpm: 120, targetBpm: 240 },
+      durationBars: 8,
+    })
+  );
+  const clicks = await listen(page);
+  expect(clicks.map(click => Math.round(click.time * 4))).toEqual([
+    0, 2, 4, 6, 8, 9, 10, 11,
+  ]);
+  clicks.forEach(({ hz }, i) => expect(hz).toBeCloseTo(i % 2 ? 880 : 440, -1));
+  await page.close();
+});

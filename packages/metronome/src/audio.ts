@@ -237,14 +237,25 @@ export function play(
     return buffer;
   }
 
-  let cachedRhythm: Rhythm | undefined;
-  let buffer: AudioBuffer;
+  // A sequence revisits the same pattern objects. Keep at most four short
+  // bars across cycles and invalidate them when their sound or tempo changes.
+  const buffers = new Map<Rhythm['pattern'], AudioBuffer>();
+  let cachedBpm = initial.bpm;
   function start(section: Section, offset = 0) {
     if (section.isGap) return;
     const { rhythm, origin } = section;
-    if (cachedRhythm !== rhythm || rhythm.practice?.omitProbability) {
+    if (cachedBpm !== rhythm.bpm) {
+      buffers.clear();
+      cachedBpm = rhythm.bpm;
+    }
+    let buffer = buffers.get(rhythm.pattern);
+    if (!buffer) {
       buffer = createBar(rhythm);
-      cachedRhythm = rhythm;
+      if (
+        !rhythm.practice?.omitProbability &&
+        (!rhythm.meters || (buffers.size < 4 && buffer.duration <= 3))
+      )
+        buffers.set(rhythm.pattern, buffer);
     }
     const source = context.createBufferSource();
     section.source = source;
@@ -399,6 +410,7 @@ export function play(
       const now = context.currentTime;
       schedule();
       advance(now);
+      buffers.clear();
       for (const pending of queue) pending.source?.stop(now);
       queue.length = 0;
       const { rhythm, origin, bar, isGap } = current;
