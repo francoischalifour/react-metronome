@@ -582,7 +582,8 @@ select {
     linear-gradient(#555, #999 70%, white) center / 100% 4px no-repeat,
     repeating-linear-gradient(90deg, #888 0 1px, transparent 1px 10%) center /
       calc(100% - var(--cap-width)) 18px no-repeat,
-    linear-gradient(#888, #888) right 11px center / 1px 18px no-repeat;
+    linear-gradient(#888, #888) right calc(var(--cap-width) / 2 - 1px) center /
+      1px 18px no-repeat;
   touch-action: pan-y pinch-zoom;
   margin: 0;
   min-width: 0;
@@ -590,12 +591,14 @@ select {
   height: 44px;
   appearance: none;
   cursor: grab;
-  --cap-height: 30px;
-  --cap-width: 24px;
+  --cap-height: 32px;
+  --cap-width: 30px;
   --grip:
-    linear-gradient(90deg, transparent 46%, #333 46% 54%, transparent 54%),
-    linear-gradient(145deg, white, #e1e1e1);
-  --depth: inset 0 1px white, 0 0 0 1px #0003, 0 2px #aaa, 0 4px 5px #0004;
+    linear-gradient(white, white) center / 2px 75% no-repeat,
+    linear-gradient(90deg, #222, #555 9%, #222 16%, #333 84%, #555 91%, #181818);
+  --depth:
+    inset 0 1px 1px #ffffff59, inset 0 -1px 1px #0005, 0 2px #151515,
+    0 4px 5px #0004;
 }
 .volume input[type='range']:active {
   cursor: grabbing;
