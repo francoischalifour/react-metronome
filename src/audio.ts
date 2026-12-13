@@ -39,49 +39,13 @@ export function validate(rhythm: Rhythm) {
 // Even at 400 BPM with four pulses per beat the gap is 37.5 ms.
 const clickDuration = 0.03;
 
-function click(sampleRate: number, hz: number, volume: number) {
+function click(sampleRate: number, hz: number) {
   const samples = new Float32Array(Math.floor(sampleRate * clickDuration));
   for (let i = 0; i < samples.length; i++) {
     const t = i / sampleRate;
-    samples[i] =
-      volume * Math.sin(2 * Math.PI * hz * t) * (1 - i / samples.length) ** 4;
+    samples[i] = Math.sin(2 * Math.PI * hz * t) * (1 - i / samples.length) ** 4;
   }
   return samples;
-}
-
-function createBar(context: AudioContext, rhythm: Rhythm, output: AudioNode) {
-  const { bpm, beatsPerBar, subdivision, accent } = rhythm;
-  const duration = (beatsPerBar * 60) / bpm;
-  const rate = context.sampleRate;
-  const buffer = context.createBuffer(1, Math.round(duration * rate), rate);
-  const channel = buffer.getChannelData(0);
-  const beat = click(rate, 440, 1);
-  const downbeat = accent ? click(rate, 880, 1) : beat;
-  const offbeat = subdivision > 1 ? click(rate, 440, 0.5) : beat;
-  const count = beatsPerBar * subdivision;
-  function frame(index: number) {
-    return Math.round((index * channel.length) / count);
-  }
-  for (let i = 0; i < count; i++) {
-    channel.set(
-      i === 0 ? downbeat : i % subdivision === 0 ? beat : offbeat,
-      frame(i)
-    );
-  }
-  const source = context.createBufferSource();
-  source.buffer = buffer;
-  source.loop = true;
-  // Correct the period after rounding the bar to whole samples.
-  source.playbackRate.value = buffer.duration / duration;
-  source.connect(output);
-  return {
-    start(time: number, index: number) {
-      source.start(time, frame(index % count) / rate);
-    },
-    stop(time: number) {
-      source.stop(time);
-    },
-  };
 }
 
 export function play(
@@ -92,8 +56,49 @@ export function play(
   const output = context.createGain();
   output.gain.value = initial.volume;
   output.connect(context.destination);
+  // The click shapes depend only on this audio context's sample rate.
+  const sampleRate = context.sampleRate;
+  const beat = click(sampleRate, 440);
+  const accentedBeat = click(sampleRate, 880);
+  const offbeat = beat.map(sample => sample * 0.5);
+
+  function createBar({ bpm, beatsPerBar, subdivision, accent }: Rhythm) {
+    const duration = (beatsPerBar * 60) / bpm;
+    const buffer = context.createBuffer(
+      1,
+      Math.round(duration * sampleRate),
+      sampleRate
+    );
+    const channel = buffer.getChannelData(0);
+    const downbeat = accent ? accentedBeat : beat;
+    const count = beatsPerBar * subdivision;
+    function frame(index: number) {
+      return Math.round((index * channel.length) / count);
+    }
+    for (let i = 0; i < count; i++) {
+      channel.set(
+        i === 0 ? downbeat : i % subdivision === 0 ? beat : offbeat,
+        frame(i)
+      );
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    // Correct the period after rounding the bar to whole samples.
+    source.playbackRate.value = buffer.duration / duration;
+    source.connect(output);
+    return {
+      start(time: number, index: number) {
+        source.start(time, frame(index % count) / sampleRate);
+      },
+      stop(time: number) {
+        source.stop(time);
+      },
+    };
+  }
+
   let rhythm = initial;
-  let source = createBar(context, rhythm, output);
+  let source = createBar(rhythm);
   let origin = context.currentTime;
   let changedAt = origin;
   let last = -1;
@@ -141,7 +146,7 @@ export function play(
         rhythm = next;
         return;
       }
-      const replacement = createBar(context, next, output);
+      const replacement = createBar(next);
       const now = context.currentTime;
       const beats = ((now - origin) * rhythm.bpm) / 60;
       const previousPeriod = 60 / rhythm.bpm / rhythm.subdivision;
