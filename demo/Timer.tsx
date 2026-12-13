@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 
 function clock(seconds: number) {
   return (
@@ -14,12 +20,15 @@ export function Timer({
   playing,
   minutes,
   stop,
+  elapsedRef,
 }: {
   playing: boolean;
   minutes: number;
   stop: () => void;
+  elapsedRef: RefObject<number>;
 }) {
   const [elapsed, setElapsed] = useState(0);
+  useImperativeHandle(elapsedRef, () => elapsed, [elapsed]);
   const started = useRef(0);
   useEffect(() => {
     if (playing) {

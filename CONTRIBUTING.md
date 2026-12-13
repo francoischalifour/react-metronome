@@ -36,6 +36,21 @@ Build the package, check types and formatting, lint, find unused code, and run t
 bun run check
 ```
 
+## WebMCP
+
+Open the app in a browser with [WebMCP](https://developer.chrome.com/docs/ai/webmcp) enabled and connect a compatible agent to that tab. The app registers six tools locally.
+
+- `get_metronome()` reads settings, preset names, playback position and elapsed seconds.
+- `configure_metronome()` applies a partial exercise in one step. The tool schema lists the available rhythms, training modes, sounds and timer durations.
+- `control_playback()` accepts `start`, `stop` or one `tap` per beat. Check playback status after starting. If the browser blocks audio, press Play in the app.
+- `save_preset()`, `load_preset()` and `delete_preset()` take a preset name. Saving requires a new name. Presets stay in the current browser profile.
+
+For five minutes of three against two at 96 BPM, call `configure_metronome()` with the following input, then start playback separately.
+
+```json
+{ "bpm": 96, "polyrhythm": "3:2", "minutes": 5, "sound": "wood" }
+```
+
 ## Documentation
 
 Write functions and hooks with parentheses (`start()`, `useMetronome()`) and React components with angle brackets (`<TempoControls>`).

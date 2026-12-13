@@ -31,8 +31,88 @@ export interface Settings {
   minutes: number;
 }
 
+export const patterns: {
+  name: string;
+  beats: Pattern;
+  subdivision: number;
+  unit?: 'eighth' | 'dotted quarter';
+}[] = [
+  { name: 'Straight four', beats: bar(4), subdivision: 1 },
+  {
+    name: 'Jazz · 2 and 4',
+    beats: ['silent', 'regular', 'silent', 'regular'],
+    subdivision: 1,
+  },
+  {
+    name: 'Beat one only',
+    beats: ['accent', 'silent', 'silent', 'silent'],
+    subdivision: 1,
+  },
+  {
+    unit: 'dotted quarter',
+    name: '6/8 · in two',
+    beats: bar(2),
+    subdivision: 3,
+  },
+  {
+    unit: 'eighth',
+    name: '7/8 · 2 + 2 + 3',
+    beats: [
+      'accent',
+      'regular',
+      'accent',
+      'regular',
+      'accent',
+      'regular',
+      'regular',
+    ],
+    subdivision: 1,
+  },
+  {
+    unit: 'eighth',
+    name: '7/8 · 3 + 2 + 2',
+    beats: [
+      'accent',
+      'regular',
+      'regular',
+      'accent',
+      'regular',
+      'accent',
+      'regular',
+    ],
+    subdivision: 1,
+  },
+];
+
+export const bars = [1, 2, 3, 4, 6, 8, 12, 16];
+export const steps = [1, 2, 3, 4, 5, 8, 10, 15, 20];
+export const durations = [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
+export const ratios = ['3:2', '4:3', '2:3', '3:4', '5:4'];
+
+export function patternSettings({
+  beats,
+  subdivision,
+}: (typeof patterns)[number]) {
+  return {
+    beats,
+    subdivision,
+    crossBeats: undefined,
+    alternateBeats: undefined,
+  };
+}
+export function polyrhythm(value: string): Partial<Settings> {
+  if (value === 'off') return { crossBeats: undefined };
+  const [cross, base] = value.split(':');
+  return {
+    beats: bar(Number(base)),
+    subdivision: 1,
+    crossBeats: Number(cross),
+    alternateBeats: undefined,
+  };
+}
+
 export type Change = (patch: Partial<Settings>) => void;
-export interface Preset {
+interface Preset {
   name: string;
   settings: Settings;
 }
@@ -46,7 +126,7 @@ const initial: Settings = {
   minutes: 0,
 };
 
-function valid(settings: Settings) {
+export function valid(settings: Settings) {
   try {
     resolveRhythm({ ...settings, volume: settings.volume / 100 });
     return (
@@ -98,10 +178,18 @@ export function useSessions() {
     (shortcuts: boolean) => setSession(current => ({ ...current, shortcuts })),
     []
   );
-  const setPresets = useCallback(
-    (presets: Preset[]) => setSession(current => ({ ...current, presets })),
-    []
-  );
+  const savePreset = useCallback((name: string) => {
+    setSession(current => ({
+      ...current,
+      presets: [...current.presets, { name, settings: current.settings }],
+    }));
+  }, []);
+  const removePreset = useCallback((name: string) => {
+    setSession(current => ({
+      ...current,
+      presets: current.presets.filter(item => item.name !== name),
+    }));
+  }, []);
   const recall = useCallback(
     (settings: Settings) => setSession(current => ({ ...current, settings })),
     []
@@ -123,5 +211,13 @@ export function useSessions() {
       window.removeEventListener('pagehide', save);
     };
   }, [session]);
-  return { ...session, stored, change, setPresets, recall, setShortcuts };
+  return {
+    ...session,
+    stored,
+    change,
+    savePreset,
+    removePreset,
+    recall,
+    setShortcuts,
+  };
 }

@@ -1,6 +1,13 @@
 import { useState } from 'react';
 
-import { bar, type Change, type Settings, type useSessions } from './sessions';
+import {
+  durations,
+  ratios,
+  polyrhythm,
+  type Change,
+  type Settings,
+  type useSessions,
+} from './sessions';
 
 export function RhythmOptions({
   settings,
@@ -52,21 +59,11 @@ export function RhythmOptions({
             className="key"
             value={layers}
             onChange={event => {
-              const value = event.target.value;
-              if (value === 'off') change({ crossBeats: undefined });
-              else {
-                const [cross, base] = value.split(':');
-                change({
-                  beats: bar(Number(base)),
-                  subdivision: 1,
-                  crossBeats: Number(cross),
-                  alternateBeats: undefined,
-                });
-              }
+              change(polyrhythm(event.target.value));
             }}
           >
             <option value="off">Off</option>
-            {['3:2', '4:3', '2:3', '3:4', '5:4'].map(ratio => (
+            {ratios.map(ratio => (
               <option key={ratio}>{ratio}</option>
             ))}
           </select>
@@ -127,7 +124,8 @@ export function Sessions({
   settings,
   change,
   presets,
-  setPresets,
+  savePreset,
+  removePreset,
   recall,
   stored,
 }: ReturnType<typeof useSessions>) {
@@ -146,7 +144,7 @@ export function Sessions({
           onChange={e => change({ minutes: Number(e.target.value) })}
         >
           <option value="0">Elapsed time</option>
-          {[1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120].map(n => (
+          {durations.slice(1).map(n => (
             <option key={n} value={n}>
               {n} min
             </option>
@@ -163,7 +161,7 @@ export function Sessions({
         onSubmit={event => {
           event.preventDefault();
           if (!trimmed || duplicate) return;
-          setPresets([...presets, { name: trimmed, settings }]);
+          savePreset(trimmed);
           setName('');
         }}
       >
@@ -194,7 +192,7 @@ export function Sessions({
           </button>
           <button
             aria-label={'Remove ' + p.name}
-            onClick={() => setPresets(presets.filter(item => item !== p))}
+            onClick={() => removePreset(p.name)}
           >
             ×
           </button>

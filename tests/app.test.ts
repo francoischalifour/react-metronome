@@ -433,3 +433,77 @@ test('keyboard navigation moves across practice panels without changing tempo', 
   );
   await page.close();
 });
+
+test('WebMCP and the instrument share one exercise and transport', async () => {
+  const agent = await chromium.launch({
+    args: ['--enable-blink-features=WebMCP,WebMCPTesting'],
+  });
+  try {
+    const page = await agent.newPage();
+    await openApp(page);
+    function run(name: string, input: Record<string, unknown> = {}) {
+      return page.evaluate(
+        async ({ name, input }) => {
+          type Tool = { name: string; inputSchema: unknown };
+          const { modelContext } = document as Document & {
+            modelContext: {
+              getTools(): Promise<Tool[]>;
+              executeTool(tool: Tool, input: string | object): Promise<string>;
+            };
+          };
+          const tool = (await modelContext.getTools()).find(
+            t => t.name === name
+          );
+          if (!tool) throw new Error('Missing tool ' + name);
+          const args =
+            typeof tool.inputSchema === 'string'
+              ? JSON.stringify(input)
+              : input;
+          return JSON.parse(await modelContext.executeTool(tool, args));
+        },
+        { name, input }
+      );
+    }
+
+    const tempo = page.getByRole('slider', { name: /Tempo/ });
+    await run('configure_metronome', {
+      bpm: 96,
+      beats: ['regular', 'accent'],
+      polyrhythm: '3:2',
+      minutes: 5,
+      sound: 'wood',
+    });
+    expect(await tempo.inputValue()).toBe('96');
+    await run('save_preset', { name: 'Three over two' });
+    await page.getByRole('button', { name: 'Increase tempo' }).click();
+    await expect(
+      run('configure_metronome', {
+        bpm: 180,
+        polyrhythm: '3:2',
+        alternateBeats: 4,
+      })
+    ).rejects.toThrow();
+    expect((await run('get_metronome')).settings).toMatchObject({
+      bpm: 97,
+      beats: ['regular', 'accent'],
+      polyrhythm: '3:2',
+    });
+    await run('load_preset', { name: 'Three over two' });
+    expect(await tempo.inputValue()).toBe('96');
+    await run('control_playback', { action: 'start' });
+    await page
+      .getByText('Beat 2 / 2', { exact: true })
+      .waitFor({ timeout: 4000 });
+    expect(
+      (await run('control_playback', { action: 'start' })).playback.status
+    ).toBe('playing');
+    await run('control_playback', { action: 'stop' });
+    await run('delete_preset', { name: 'Three over two' });
+    expect(await run('get_metronome')).toMatchObject({
+      presets: [],
+      playback: { status: 'stopped' },
+    });
+  } finally {
+    await agent.close();
+  }
+}, 15000);

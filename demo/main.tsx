@@ -1,4 +1,4 @@
-import { StrictMode, useState } from 'react';
+import { StrictMode, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { useMetronome } from '../src/index';
@@ -10,6 +10,7 @@ import { Shortcuts } from './Shortcuts';
 import { TempoControls, clampTempo } from './TempoControls';
 import { Timer } from './Timer';
 import { useTapTempo } from './useTapTempo';
+import { useWebMCP } from './webmcp';
 
 function App() {
   const session = useSessions();
@@ -62,6 +63,26 @@ function App() {
   }
   const { tapping, tap } = useTapTempo(changeTempo);
 
+  const elapsedRef = useRef(0);
+  useWebMCP({
+    session,
+    toggle,
+    stop,
+    tap,
+    elapsedRef,
+    playback: {
+      status,
+      error: error?.message,
+      bpm: playingBpm,
+      bar: barNumber,
+      beat,
+      subBeat,
+      beats: playingBeats,
+      subdivision: playingSubdivision,
+      isGap,
+    },
+  });
+
   function changeTempo(value: number) {
     const next = clampTempo(value);
     change({ bpm: next });
@@ -84,6 +105,7 @@ function App() {
           alternate={alternate}
           clock={
             <Timer
+              elapsedRef={elapsedRef}
               playing={status === 'playing'}
               minutes={minutes}
               stop={stop}

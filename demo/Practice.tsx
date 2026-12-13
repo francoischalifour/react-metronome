@@ -2,60 +2,14 @@ import { memo, useRef } from 'react';
 
 import { RhythmOptions, Sessions } from './Options';
 import { PracticeTabs } from './PracticeTabs';
-import { cycle, type Pattern, type useSessions, bar } from './sessions';
-
-const patterns: {
-  name: string;
-  beats: Pattern;
-  subdivision: number;
-  unit?: 'eighth' | 'dotted quarter';
-}[] = [
-  { name: 'Straight four', beats: bar(4), subdivision: 1 },
-  {
-    name: 'Jazz · 2 and 4',
-    beats: ['silent', 'regular', 'silent', 'regular'],
-    subdivision: 1,
-  },
-  {
-    name: 'Beat one only',
-    beats: ['accent', 'silent', 'silent', 'silent'],
-    subdivision: 1,
-  },
-  {
-    unit: 'dotted quarter',
-    name: '6/8 · in two',
-    beats: bar(2),
-    subdivision: 3,
-  },
-  {
-    unit: 'eighth',
-    name: '7/8 · 2 + 2 + 3',
-    beats: [
-      'accent',
-      'regular',
-      'accent',
-      'regular',
-      'accent',
-      'regular',
-      'regular',
-    ],
-    subdivision: 1,
-  },
-  {
-    unit: 'eighth',
-    name: '7/8 · 3 + 2 + 2',
-    beats: [
-      'accent',
-      'regular',
-      'regular',
-      'accent',
-      'regular',
-      'accent',
-      'regular',
-    ],
-    subdivision: 1,
-  },
-];
+import {
+  cycle,
+  type useSessions,
+  patterns,
+  bars,
+  steps,
+  patternSettings,
+} from './sessions';
 
 function Setting({
   label,
@@ -101,8 +55,6 @@ function navigatePatterns(event: React.KeyboardEvent<HTMLButtonElement>) {
   event.preventDefault();
   buttons[(next + buttons.length) % buttons.length]?.focus();
 }
-
-const bars = [1, 2, 3, 4, 6, 8, 12, 16];
 
 export const Practice = memo(function Practice(
   session: ReturnType<typeof useSessions>
@@ -199,12 +151,7 @@ export const Practice = memo(function Practice(
                     popoverTarget="patterns"
                     popoverTargetAction="hide"
                     onClick={() => {
-                      change({
-                        beats: p.beats,
-                        subdivision: p.subdivision,
-                        crossBeats: undefined,
-                        alternateBeats: undefined,
-                      });
+                      change(patternSettings(p));
                       trigger.current?.focus({ preventScroll: true });
                     }}
                   >
@@ -322,7 +269,7 @@ export const Practice = memo(function Practice(
                 <div className="practice-settings">
                   <Setting
                     label="Step (BPM)"
-                    options={[1, 2, 3, 4, 5, 8, 10, 15, 20]}
+                    options={steps}
                     value={ramp.stepBpm}
                     onChange={stepBpm => onTraining({ ...ramp, stepBpm })}
                   />
