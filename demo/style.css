@@ -154,12 +154,18 @@ button[aria-disabled='true'] {
     inset 0 1px 2px #0004,
     0 1px white;
 }
-.display:has(.active) output::before {
+.display:has(.active) output::before,
+.info output.lit::before {
   background: #181818;
 }
 .meter {
   gap: 6px;
-  margin-top: 10px;
+  height: 12px;
+  margin-top: 6px;
+}
+.meter,
+.pulses {
+  align-items: flex-end;
 }
 .pulses {
   gap: 1px;
@@ -176,6 +182,10 @@ button[aria-disabled='true'] {
 }
 .pulses i.active {
   background: var(--ink);
+}
+/* The accented downbeat stands taller, like the louder click it marks. */
+.accented .pulses:first-child i:first-child {
+  height: 12px;
 }
 section {
   justify-content: space-between;

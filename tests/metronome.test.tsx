@@ -398,7 +398,7 @@ test('playground shortcuts respect focus, native controls and the shortcut prefe
   expect(await page.getByRole('switch').isChecked()).toBe(false);
 
   await page.keyboard.press('t');
-  await page.getByText('Tap again to set tempo').waitFor();
+  await page.getByRole('status').filter({ hasText: 'Tap again' }).waitFor();
   await tempo.press('End');
   const increase = page.getByRole('button', { name: 'Increase tempo' });
   await increase.press('Enter');

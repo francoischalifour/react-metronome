@@ -4,6 +4,8 @@ interface DisplayProps {
   beat: number;
   subBeat: number;
   status: string;
+  accent: boolean;
+  tapping: boolean;
 }
 
 export function Display({
@@ -12,16 +14,20 @@ export function Display({
   beat,
   subBeat,
   status,
+  accent,
+  tapping,
 }: DisplayProps) {
   return (
     <div className="display">
       <div className="info">
-        <output>{status}</output>
+        <output className={tapping ? 'lit' : ''}>
+          {tapping ? 'Tap again' : status}
+        </output>
         <span aria-live="off">
           Beat {beat || '–'} / {beats}
         </span>
       </div>
-      <div className="meter" aria-hidden="true">
+      <div className={accent ? 'meter accented' : 'meter'} aria-hidden="true">
         {Array.from({ length: beats }, (_, i) => (
           <div className="pulses" key={i}>
             {Array.from({ length: division }, (_, j) => (

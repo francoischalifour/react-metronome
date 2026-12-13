@@ -14,7 +14,9 @@ function App() {
   const [volume, setVolume] = useState(70);
   const [accent, setAccent] = useState(true);
   const [message, setMessage] = useState('');
+  const [tapping, setTapping] = useState(false);
   const taps = useRef<number[]>([]);
+  const tapTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { status, error, beat, subBeat, start, stop } = useMetronome({
     tempo,
     beatsPerMeasure: beats,
@@ -38,11 +40,14 @@ function App() {
   function tap() {
     const now = performance.now();
     const previous = taps.current.at(-1);
+    clearTimeout(tapTimeout.current);
     if (previous === undefined || now - previous > 2000) {
       taps.current = [now];
-      setMessage('Tap again to set tempo');
+      setTapping(true);
+      tapTimeout.current = setTimeout(() => setTapping(false), 2000);
       return;
     }
+    setTapping(false);
     taps.current = [...taps.current.slice(-4), now];
     const first = taps.current[0];
     if (first !== undefined && first < now) {
@@ -61,6 +66,8 @@ function App() {
           beat={beat}
           subBeat={subBeat}
           status={status}
+          accent={accent}
+          tapping={tapping}
         />
         <output className="sr-only">{message}</output>
         <TempoControls
