@@ -302,9 +302,18 @@ test('practice switches from silent bars to a tempo ladder and resets on stop', 
   expect(
     await page.getByRole('combobox', { name: 'Clicks per beat' }).inputValue()
   ).toBe('3');
+  let flashes = 0;
+  await page.exposeFunction('recordFlash', () => flashes++);
+  await page.getByRole('region', { name: 'Tempo' }).evaluate(el => {
+    el.addEventListener('animationstart', () =>
+      Reflect.get(window, 'recordFlash')()
+    );
+  });
   await play.tap();
   await page.getByText('Silent bar', { exact: true }).waitFor();
+  expect(flashes).toBe(1);
   await page.getByText('Beat 1 / 2', { exact: true }).waitFor();
+  await expect.poll(() => flashes).toBe(2);
   await stop.tap();
   await practice.tap();
   await dialog.getByText('Tempo', { exact: true }).tap();
@@ -374,6 +383,9 @@ test('recalls a saved exercise independently from the last used settings', async
   }
   await practice.click();
   await page.getByRole('tab', { name: 'Rhythm' }).click();
+  const light = page.getByRole('switch', { name: 'Downbeat light' });
+  expect(await light.isChecked()).toBe(true);
+  await light.uncheck();
   await menu('Polyrhythm').selectOption('4:3');
   await menu('Sound').selectOption('bell');
   await menu('Feel').selectOption('shuffle');
@@ -389,6 +401,7 @@ test('recalls a saved exercise independently from the last used settings', async
   await page.getByRole('button', { name: 'Play' }).waitFor();
   await practice.click();
   await page.getByRole('tab', { name: 'Rhythm' }).click();
+  expect(await light.isChecked()).toBe(false);
   expect(await menu('Sound').inputValue()).toBe('wood');
   expect(await menu('Alternate bar').inputValue()).toBe('5');
   await page.getByRole('tab', { name: 'Session' }).click();
@@ -480,6 +493,7 @@ test('WebMCP and the instrument share one exercise and transport', async () => {
     const tempo = page.getByRole('slider', { name: /Tempo/ });
     await run('configure_metronome', {
       bpm: 96,
+      downbeatLight: false,
       beats: ['regular', 'accent'],
       polyrhythm: '3:2',
       minutes: 5,
@@ -513,6 +527,7 @@ test('WebMCP and the instrument share one exercise and transport', async () => {
     await run('delete_preset', { name: 'Three over two' });
     expect(await run('get_metronome')).toMatchObject({
       presets: [],
+      downbeatLight: false,
       playback: { status: 'stopped' },
     });
   } finally {

@@ -4,7 +4,6 @@ import {
   durations,
   ratios,
   polyrhythm,
-  type Change,
   type Settings,
   type useSessions,
 } from './sessions';
@@ -12,10 +11,9 @@ import {
 export function RhythmOptions({
   settings,
   change,
-}: {
-  settings: Settings;
-  change: Change;
-}) {
+  downbeatLight,
+  setDownbeatLight,
+}: ReturnType<typeof useSessions>) {
   const { beats, subdivision, sound, crossBeats, alternateBeats } = settings;
   const layers = crossBeats ? crossBeats + ':' + beats.length : 'off';
   return (
@@ -116,6 +114,16 @@ export function RhythmOptions({
             ? `Alternate bars of ${beats.length} and ${alternateBeats} beats at the same pulse.`
             : 'Choose a second pulse across the bar or change the length of every other bar.'}
       </p>
+      <label className="light-toggle">
+        Downbeat light
+        <input
+          type="checkbox"
+          role="switch"
+          aria-checked={downbeatLight}
+          checked={downbeatLight}
+          onChange={event => setDownbeatLight(event.target.checked)}
+        />
+      </label>
     </>
   );
 }

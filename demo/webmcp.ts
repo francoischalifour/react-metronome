@@ -77,6 +77,10 @@ const fields = {
     description: 'Countdown from first click. Zero shows elapsed time.',
   },
   shortcuts: { type: 'boolean' },
+  downbeatLight: {
+    type: 'boolean',
+    description: 'Pulse the tempo dial on beat one. Respects reduced motion.',
+  },
   practice: {
     description:
       'Choose gaps, tempo steps, random omissions or null for steady.',
@@ -218,6 +222,7 @@ function configure(session: Controls['session'], input: Input) {
     alternateBeats,
     practice,
     shortcuts,
+    downbeatLight,
     ...patch
   } = input;
   check(Object.keys(input).length, 'Specify a setting to change.');
@@ -288,7 +293,12 @@ function configure(session: Controls['session'], input: Input) {
     shortcuts === undefined || typeof shortcuts === 'boolean',
     'Expected a boolean for shortcuts.'
   );
+  check(
+    downbeatLight === undefined || typeof downbeatLight === 'boolean',
+    'Expected a boolean for downbeatLight.'
+  );
   session.recall(next);
+  if (downbeatLight !== undefined) session.setDownbeatLight(downbeatLight);
   if (shortcuts !== undefined) session.setShortcuts(shortcuts);
 }
 
@@ -365,6 +375,7 @@ export function useWebMCP(controls: Controls) {
                   : 'off',
               },
               shortcuts,
+              downbeatLight: session.downbeatLight,
               presets: presets.map(p => p.name),
               storageAvailable: stored,
               playback,

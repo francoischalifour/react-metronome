@@ -111,7 +111,6 @@ export function polyrhythm(value: string): Partial<Settings> {
   };
 }
 
-export type Change = (patch: Partial<Settings>) => void;
 interface Preset {
   name: string;
   settings: Settings;
@@ -147,13 +146,19 @@ export function valid(settings: Settings) {
   }
 }
 
-function load(): { settings: Settings; presets: Preset[]; shortcuts: boolean } {
+function load(): {
+  settings: Settings;
+  presets: Preset[];
+  shortcuts: boolean;
+  downbeatLight: boolean;
+} {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
     if (saved && valid(saved.settings) && Array.isArray(saved.presets)) {
       return {
         settings: saved.settings,
         shortcuts: saved.shortcuts !== false,
+        downbeatLight: saved.downbeatLight !== false,
         presets: saved.presets.filter(
           (p: Preset) => typeof p?.name === 'string' && valid(p.settings)
         ),
@@ -162,7 +167,12 @@ function load(): { settings: Settings; presets: Preset[]; shortcuts: boolean } {
   } catch {
     /* Private browsing or a damaged record. */
   }
-  return { settings: initial, presets: [], shortcuts: true };
+  return {
+    settings: initial,
+    presets: [],
+    shortcuts: true,
+    downbeatLight: true,
+  };
 }
 
 export function useSessions() {
@@ -176,6 +186,11 @@ export function useSessions() {
   }, []);
   const setShortcuts = useCallback(
     (shortcuts: boolean) => setSession(current => ({ ...current, shortcuts })),
+    []
+  );
+  const setDownbeatLight = useCallback(
+    (downbeatLight: boolean) =>
+      setSession(current => ({ ...current, downbeatLight })),
     []
   );
   const savePreset = useCallback((name: string) => {
@@ -219,5 +234,6 @@ export function useSessions() {
     removePreset,
     recall,
     setShortcuts,
+    setDownbeatLight,
   };
 }

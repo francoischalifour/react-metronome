@@ -83,6 +83,15 @@ function App() {
     },
   });
 
+  // Keep the light below rapid flashing rates, even with one-beat bars.
+  const downbeat =
+    session.downbeatLight &&
+    !isGap &&
+    beat === 1 &&
+    (playingBeats.length > 1 || playingBpm <= 180)
+      ? barNumber
+      : undefined;
+
   function changeTempo(value: number) {
     const next = clampTempo(value);
     change({ bpm: next });
@@ -122,6 +131,7 @@ function App() {
         <output className="sr-only">{message}</output>
         <TempoControls
           bpm={tempo}
+          downbeat={downbeat}
           adjust={adjust}
           onChange={value => {
             setMessage('');

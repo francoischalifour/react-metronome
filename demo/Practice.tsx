@@ -299,7 +299,7 @@ export const Practice = memo(function Practice(
               </>
             )}
           </>
-          <RhythmOptions settings={settings} change={change} />
+          <RhythmOptions {...session} />
           <Sessions {...session} />
         </PracticeTabs>
       </dialog>
