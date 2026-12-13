@@ -1,6 +1,6 @@
 # Metronome
 
-[Open the metronome](https://metronome.francoischalifour.com) to practice in your browser. Use the Web Audio engine directly or through its React hook.
+[Open the metronome](https://metronome.francoischalifour.com) to practice in your browser. Build your own with [JavaScript](#javascript) or [React](#react). Both use the same Web Audio engine and [options](#options).
 
 <p align="center">
   <a href="https://metronome.francoischalifour.com">
@@ -8,79 +8,229 @@
   </a>
 </p>
 
-## `createMetronome()`
+## JavaScript
 
-Import `createMetronome()` from `@francoischalifour/metronome` to use Web Audio without React. It returns a `Metronome`. Pass initial options and an optional callback that receives a read-only `MetronomeSnapshot` on playback changes. Read `getSnapshot()` at any time for the same state as the hook. Call `configure({ bpm: 96 })` to change only the tempo. Omitted settings stay in place. Pass `undefined` to clear an option, for example `configure({ practice: undefined })`. Each supplied option replaces its whole value. Change a meter and its pattern together when their lengths differ. Invalid changes leave playback settings intact. Call `stop()` to release audio resources.
+Use `createMetronome()` for a steady click at 120 BPM. Call `start()` from a user gesture so the browser can play audio.
 
-## `useMetronome()`
+```html
+<button id="play">Play</button> <button id="stop">Stop</button>
+```
 
-`@francoischalifour/react-metronome` exports `useMetronome()`. Its `UseMetronomeResult` combines the snapshot with `start()` and `stop()`. Pass the complete exercise on each render. Removing a prop restores its default. The hook requires React 16.8 or later.
+```js
+import { createMetronome } from '@francoischalifour/metronome';
+
+const metronome = createMetronome({ bpm: 120 });
+
+document.getElementById('play').onclick = metronome.start;
+document.getElementById('stop').onclick = metronome.stop;
+```
+
+## React
+
+`useMetronome()` takes the same [options](#options) and returns the current playback state with stable `start()` and `stop()` functions. Requires React 16.8 or later.
+
+```jsx
+import { useMetronome } from '@francoischalifour/react-metronome';
+
+export function Metronome({ bpm = 120 }) {
+  const { beat, start, stop } = useMetronome({ bpm });
+
+  return (
+    <>
+      <button onClick={start}>Play</button>
+      <button onClick={stop}>Stop</button>
+      <output>{beat || '–'}</output>
+    </>
+  );
+}
+```
+
+Change the `bpm` prop to adjust the tempo during playback. Pass the full exercise on each render. Removing an option restores its default.
+
+## JavaScript controls
+
+### Update an exercise
+
+`configure()` updates only the options you pass. Each value replaces the previous one. Pass `undefined` to restore a default.
+
+```js
+metronome.configure({ bpm: 96 });
+metronome.configure({ practice: { playBars: 4, silentBars: 2 } });
+metronome.configure({ practice: undefined }); // Back to a steady click
+```
+
+If a new meter changes the number of pulses, update any custom pattern in the same call. Invalid changes leave the previous settings intact.
+
+### Follow the beat
+
+Pass a callback to `createMetronome()` to receive a read-only [snapshot](#playback-state) on each change. Use `getSnapshot()` to read it at any time.
+
+```js
+const player = createMetronome({ bpm: 96 }, ({ bar, beat }) => {
+  console.log(bar, beat);
+});
+
+console.log(player.getSnapshot().status); // 'stopped'
+```
 
 ## Options
 
-Both packages accept the same optional settings and export `MetronomeOptions` and `MetronomeSnapshot`. Use `satisfies MetronomeOptions` when declaring a reusable exercise to preserve literal types.
+Both packages accept the same options. You can omit any of them.
 
-You can change the rhythm, sound and training during playback. Count-in and bar limits apply on the next start. Invalid numeric values throw a `RangeError` when supplied.
+- **Tempo and meter** · [bpm](#bpm) · [timeSignature](#timesignature) · [beatUnit](#beatunit)
+- **Rhythm** · [pattern](#pattern) · [subdivision](#subdivision) · [swing](#swing) · [polyrhythm](#polyrhythm)
+- **Practice** · [countInBars](#countinbars) · [durationBars](#durationbars) · [practice](#practice)
+- **Audio** · [sound](#sound) · [volume](#volume)
 
-### timeSignature
+In TypeScript, use `satisfies` to check an exercise without widening its literal types. Both packages export `MetronomeOptions` and `MetronomeSnapshot`.
 
-> `string | readonly string[]` | defaults to `'4/4'`
+```ts
+import type { MetronomeOptions } from '@francoischalifour/metronome';
 
-Use a single meter such as `'3/4'`, `'6/8'` or `'7/8'`. Pass the entire repeating sequence in order, for example `['4/4', '4/4', '3/4', '5/4']`. The BPM pulse stays steady across bar lines.
+const waltz = {
+  bpm: 96,
+  timeSignature: '3/4',
+  sound: 'wood',
+} satisfies MetronomeOptions;
+```
 
-For grouped accents, write `'2+2+3/8'` to accent eighths 1, 3 and 5, or `'3+2+2/8'` to accent 1, 4 and 6. Plain `'7/8'` accents only the downbeat. The numerator may total 1 to 16. The denominator can be 1, 2, 4, 8, 16 or 32.
-
-### beatUnit
-
-> Optional | defaults to the written note value except in compound eighth meters
-
-In `'6/8'`, `'9/8'`, `'12/8'` and `'15/8'`, BPM counts dotted quarters. At 60 BPM, a 6/8 bar lasts two seconds. Set `subdivision: 3` to hear every eighth without changing the bar duration. Set `beatUnit: 'eighth'` to count six pulses instead, making the same bar last six seconds at 60 BPM.
-
-Choose `'whole'`, `'half'`, `'dotted-quarter'`, `'quarter'`, `'eighth'`, `'sixteenth'` or `'thirty-second'`. In `'4/4'`, `'half'` gives two pulses per bar. For `['6/8', '3/4']`, `'eighth'` keeps six equal pulses in each bar. Without an override, each bar uses its own default.
-
-Every bar must contain 1 to 16 whole pulses. Group accents must land on pulses. For example, `'3/4'` cannot be counted in whole half notes.
+You can change the rhythm, sound and training during playback. Count-in and bar limits apply on the next start. Invalid numeric values throw a `RangeError`.
 
 ### bpm
 
 > `number` | defaults to `120`
 
-The pulse in beats per minute, from `20` to `400`. Decimals are allowed.
+Set the tempo in beats per minute, from 20 to 400. Decimals are allowed.
+
+### timeSignature
+
+> `string | readonly string[]` | defaults to `'4/4'`
+
+Pass a single meter or a repeating sequence. The BPM pulse stays steady across bar lines.
+
+```js
+createMetronome({ timeSignature: '3/4' });
+createMetronome({ timeSignature: ['4/4', '4/4', '3/4', '5/4'] });
+```
+
+Group the eighth notes in 7/8 to change which pulses are accented.
+
+| Meter       | Accented eighths |
+| ----------- | ---------------- |
+| `'7/8'`     | 1                |
+| `'2+2+3/8'` | 1, 3, 5          |
+| `'3+2+2/8'` | 1, 4, 6          |
+
+The numerator can total 1 to 16. The denominator can be 1, 2, 4, 8, 16 or 32.
+
+### beatUnit
+
+> Optional | defaults to the written note value except in compound eighth meters
+
+In 6/8, 9/8, 12/8 and 15/8, BPM counts dotted quarters by default. In 6/8 at 60 BPM, the beat unit determines how long six clicks take.
+
+```js
+// Two dotted quarters, each divided into three eighths. The bar lasts 2 seconds.
+createMetronome({ bpm: 60, timeSignature: '6/8', subdivision: 3 });
+
+// Six eighth-note beats. The bar lasts 6 seconds.
+createMetronome({ bpm: 60, timeSignature: '6/8', beatUnit: 'eighth' });
+```
+
+Choose `'whole'`, `'half'`, `'dotted-quarter'`, `'quarter'`, `'eighth'`, `'sixteenth'` or `'thirty-second'`. Each bar needs 1 to 16 whole pulses. Group accents must land on pulses.
+
+By default, each meter uses its own beat unit. Set one for the entire loop to keep the same note value across bars.
+
+```js
+createMetronome({ timeSignature: ['6/8', '3/4'], beatUnit: 'eighth' });
+```
 
 ### pattern
 
-> One array of `'accent'`, `'regular'` or `'silent'` values per bar | optional
+> One entry per pulse, or one array per bar | defaults to an accent on the first pulse of each group
 
-Supply one entry per BPM pulse. In a single bar of `'4/4'`, use `['silent', 'regular', 'silent', 'regular']` to hear only beats two and four. A silent pulse also mutes its subdivisions. By default, the first pulse of each written group is accented.
+Use `'accent'`, `'regular'` or `'silent'` for each pulse. A silent pulse also mutes its subdivisions.
 
-For a loop, pass one array per bar in order. With `timeSignature: ['2/4', '2/4']`, the pattern `[['accent', 'silent'], ['regular', 'accent']]` plays three clicks over four beats. Changes to pulse count take effect on the next downbeat.
+```js
+// Hear only beats two and four.
+createMetronome({
+  pattern: ['silent', 'regular', 'silent', 'regular'],
+});
+```
 
-To play just the offbeat, use `{ clicks: ['silent', 'accent'] }` for that pulse with `subdivision: 2`. Supply exactly one value per subdivision. Explicit clicks follow swing and use the full regular or accent sound. The returned `pattern` describes the current bar.
+For a loop, give each bar its own pattern. Changes to pulse count take effect on the next downbeat.
+
+```js
+createMetronome({
+  timeSignature: ['2/4', '2/4'],
+  pattern: [
+    ['accent', 'silent'],
+    ['regular', 'accent'],
+  ],
+});
+```
+
+Use `clicks` to control individual subdivisions. Supply one value per subdivision. These clicks follow swing and play at full level.
+
+```js
+// Accent the offbeat of each pulse.
+createMetronome({
+  timeSignature: '2/4',
+  subdivision: 2,
+  pattern: [{ clicks: ['silent', 'accent'] }, { clicks: ['silent', 'accent'] }],
+});
+```
 
 ### subdivision
 
 > `1 | 2 | 3 | 4` | defaults to `1`, or `2` with `swing`
 
-Integers from `1` to `4` divide each beat evenly. Use `swing` to change the spacing within each pair.
+Divide each beat into evenly spaced clicks. Use 3 for triplets or 4 for sixteenth notes when the beat is a quarter note.
 
 ### swing
 
 > `number` | optional
 
-Set the fraction of each pair before the second click, from `0.5` (straight) to `0.75`. Use `0.6` for 60/40 or `2 / 3` for an exact shuffle. Set `subdivision` to `2` (the default with swing) or `4` to swing eighths or sixteenths respectively when the beat is a quarter note.
+Set the fraction of each pair before the second click, from 0.5 (straight) to 0.75. Swing works with two or four clicks per beat.
+
+```js
+createMetronome({ swing: 0.6 }); // 60/40 swing
+createMetronome({ swing: 2 / 3 }); // Exact shuffle
+```
 
 ### polyrhythm
 
 > `number` | optional
 
-Layer a higher voice over the beat pattern. It plays `2` to `16` evenly spaced clicks per bar, starting on beat one. For a 3:2 polyrhythm, use `timeSignature: '2/4'` and `polyrhythm: 3`. Muting an individual beat leaves the second voice playing.
+Layer 2 to 16 evenly spaced high clicks over each bar. Both voices start on beat one. Muting a beat leaves the second voice playing.
+
+```js
+// Three against two.
+createMetronome({ timeSignature: '2/4', polyrhythm: 3 });
+```
 
 ### sound
 
-> `'sine' | 'wood' | 'bell' | { sampleRate: number, regular: Float32Array, accent?: Float32Array }` | defaults to `'sine'`
+> `'sine' | 'wood' | 'bell'` or custom samples | defaults to `'sine'`
 
-Choose a pure tone, a short wooden tick or a ringing bell. For a custom click, pass mono PCM such as `{ sampleRate: buffer.sampleRate, regular: buffer.getChannelData(0) }` from a decoded audio buffer.
+Choose a pure tone, a short wooden tick or a ringing bell. For a custom click, pass mono PCM from a decoded `AudioBuffer`.
 
-Each sample can last up to one second, with values from −1 to 1 at 8,000 to 192,000 Hz. Both samples share the source rate. Without a separate `accent`, accents play the regular sample at full level and regular clicks play at 65%. Long tails fade before the next subdivision. Reuse the same sound object across renders and pass a new one to change samples.
+```ts
+import { createMetronome } from '@francoischalifour/metronome';
+
+function createSampleMetronome(buffer: AudioBuffer) {
+  return createMetronome({
+    sound: {
+      sampleRate: buffer.sampleRate,
+      regular: buffer.getChannelData(0),
+    },
+  });
+}
+```
+
+You can supply a second `Float32Array` as `accent`. Without it, accents play at full level and regular clicks at 65%.
+
+Each sample can last up to one second, with values from −1 to 1. Both samples share a rate of 8,000 to 192,000 Hz. Long tails fade before the next subdivision. In React, reuse the sound object across renders and pass a new one to change samples.
 
 ### countInBars
 
@@ -92,27 +242,51 @@ Count in with the first bar’s pulse and an accented downbeat. Rests, subdivisi
 
 > Integer from `1` to `10000` | defaults to continuous playback
 
-Stop automatically after this many exercise bars, including silent bars. With `countInBars: 1` and `durationBars: 8`, you hear one count-in and practice for eight bars. Natural completion stops the clicks and sets `status` to `'completed'`. Calling `stop()` during playback sets it to `'stopped'`. Each start begins a new session.
+Stop after a fixed number of exercise bars. Silent bars count toward the limit. The count-in is extra.
+
+```js
+// Count in for one bar, then practice for eight.
+createMetronome({ countInBars: 1, durationBars: 8 });
+```
+
+The status becomes `'completed'` at the end of the exercise or `'stopped'` if you call `stop()` early. Each start begins a new session.
 
 ### practice
 
 > Object | optional
 
-Combine any of these groups in one object. Include every field in each group you use. For four bars on and two off, increasing by 5 BPM each cycle until 140, use `{ playBars: 4, silentBars: 2, everyBars: 6, stepBpm: 5, targetBpm: 140 }`. Silent bars count toward tempo changes.
+Combine gaps, tempo changes and random omissions. This exercise plays four bars, goes silent for two, then adds 5 BPM. It repeats the cycle until it reaches 140 BPM, then holds that tempo.
 
-- **Random omissions** skip each click independently with probability `omitProbability` from `0` to `1`. The beat and subdivision counters keep moving.
-- **Gaps** repeat `playBars` bars with the click and `silentBars` bars without it. The pulse continues through the silence.
-- **Tempo training** moves the tempo up or down by `stepBpm` after each group of `everyBars` bars and holds at `targetBpm`. Stopping resets the tempo to `bpm`.
+```js
+createMetronome({
+  bpm: 100,
+  practice: {
+    playBars: 4,
+    silentBars: 2,
+    everyBars: 6,
+    stepBpm: 5,
+    targetBpm: 140,
+  },
+});
+```
 
-Bar counts are integers from `1` to `64`. The step is a positive integer up to `380`. The target uses the same range as `bpm`. Omit `practice` for a steady click.
+| Mode             | Required fields                     | Behavior                                                                            |
+| ---------------- | ----------------------------------- | ----------------------------------------------------------------------------------- |
+| Gaps             | `playBars`, `silentBars`            | The pulse continues through silent bars.                                            |
+| Tempo changes    | `everyBars`, `stepBpm`, `targetBpm` | Step up or down toward the target. Silent bars count.                               |
+| Random omissions | `omitProbability`                   | Skip each click independently with a probability from 0 to 1. Counters keep moving. |
+
+Use whole numbers from 1 to 64 for bar counts and 1 to 380 for the tempo step. The target uses the same range as [bpm](#bpm). Stopping resets the tempo to the initial BPM.
 
 ### volume
 
 > `number` | defaults to `1`
 
-Gain from `0` (silent) to `1` (full amplitude). Automatic clicks between beats play at half the amplitude of the main beats.
+Gain from 0 (silent) to 1 (full amplitude). Automatic clicks between beats play at half the amplitude of the main beats.
 
-## Return value
+## Playback state
+
+`createMetronome()` returns a `Metronome`. Read its state with `getSnapshot()`. In React, `useMetronome()` returns these fields directly alongside `start()` and `stop()` as a `UseMetronomeResult`.
 
 | Property           | Description                                                          |
 | ------------------ | -------------------------------------------------------------------- |
@@ -127,13 +301,11 @@ Gain from `0` (silent) to `1` (full amplitude). Automatic clicks between beats p
 | `isGap`            | Whether the current bar is a scheduled silent bar.                   |
 | `beat`             | Beat in the bar, starting at `1`.                                    |
 | `subBeat`          | Click within the beat, starting at `1`.                              |
-| `start()`          | Start on beat one. Call from a user gesture to unlock audio.         |
-| `stop()`           | Cancel startup or stop playback.                                     |
 | `error`            | The startup `Error`, or `null`.                                      |
 
 While the output device starts, `status` is `'starting'`. Beat one follows the audio output clock. Stopping silences playback immediately and keeps the audio context ready for five seconds between takes.
 
-All three counters are `0` outside playback. The `start()` and `stop()` functions keep the same identity across renders.
+The `bar`, `beat` and `subBeat` counters are zero outside playback.
 
 ## License
 
