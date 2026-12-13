@@ -1,10 +1,12 @@
 # React Metronome
 
-A headless React metronome for the web. Bring your own controls and change tempo, meter or subdivisions during playback. Web Audio loops a synthesized measure independently of React. No samples to download, worker scripts or runtime dependencies beyond React.
+React Metronome is a browser app for practicing rhythm. Tap in a tempo, follow the beat strip and change the meter or subdivision while you play.
 
-## Try it locally
+The app runs on [`useMetronome`](#use-the-hook), a React hook you can use to build your own controls.
 
-This checkout targets React 16.8+ and browsers with Web Audio. To try the demo before publication, install Bun and Node.js 24+ and run these commands from the repository root.
+## Run the app locally
+
+Use a browser with Web Audio. Install Bun and Node.js 24+ and run these commands from the repository root.
 
 ```sh
 bun install --frozen-lockfile
@@ -18,9 +20,11 @@ Open the URL printed by Bun. Tap a few beats to set the tempo or use the slider.
 
 Press `?` or use the keyboard button to see or disable page shortcuts. With the page focused, use Space to play or stop, Escape to stop, and T to tap a tempo. The up and down arrows change the tempo by one BPM. Hold Shift for steps of ten. Focused buttons, sliders and native menus keep their usual keyboard behavior.
 
-The playground starts at 70% volume. Turn the volume down to zero for a visual pulse, or switch off **Accent beat 1** for an even pitch across the bar.
+The app starts at 70% volume. Turn the volume down to zero for a visual pulse, or switch off **Accent beat 1** for an even pitch across the bar.
 
 ## Use the hook
+
+The `react-metronome` library requires React 16.8 or later. Web Audio loops a synthesized measure independently of React. No samples to download, worker scripts or runtime dependencies beyond React.
 
 ```tsx
 import { useState } from 'react';
