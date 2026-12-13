@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"],
+  "categories": {
+    "correctness": "error"
+  },
+  "options": {
+    "typeAware": true
+  },
+  "rules": {
+    "react/unsupported-syntax": "error",
+    "func-style": [
+      "error",
+      "declaration",
+      {
+        "overrides": {
+          "namedExports": "declaration"
+        }
+      }
+    ]
+  }
+}
