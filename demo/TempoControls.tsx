@@ -47,7 +47,7 @@ interface TempoControlsProps extends DialProps {
 
 export function TempoControls({ bpm, onChange, adjust }: TempoControlsProps) {
   return (
-    <section aria-label="Tempo">
+    <section className="tempo" aria-label="Tempo">
       <TempoButton direction={-1} disabled={bpm === minTempo} adjust={adjust} />
       <TempoDial bpm={bpm} onChange={onChange} />
       <TempoButton direction={1} disabled={bpm === maxTempo} adjust={adjust} />
@@ -67,6 +67,7 @@ function TempoButton({
   const increase = direction === 1;
   return (
     <button
+      className="key"
       aria-label={increase ? 'Increase tempo' : 'Decrease tempo'}
       aria-disabled={disabled}
       title="Hold Shift or Command to adjust by 10 BPM"

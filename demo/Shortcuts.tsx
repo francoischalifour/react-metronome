@@ -157,7 +157,7 @@ export function Shortcuts({ toggle, stop, tap, adjust }: ShortcutsProps) {
           Enable page shortcuts
         </label>
         <form method="dialog">
-          <button>Close</button>
+          <button className="key">Close</button>
         </form>
       </dialog>
     </>

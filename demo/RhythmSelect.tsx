@@ -26,6 +26,7 @@ export const RhythmSelect = memo(function RhythmSelect({
         ))}
       </span>
       <select
+        className="key"
         value={value}
         onChange={event => onChange(Number(event.target.value))}
       >

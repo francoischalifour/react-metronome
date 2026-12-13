@@ -89,7 +89,11 @@ function App() {
           </label>
         </div>
         <div className="actions">
-          <button className="play" onClick={toggle} onKeyDown={preventRepeat}>
+          <button
+            className="key play"
+            onClick={toggle}
+            onKeyDown={preventRepeat}
+          >
             <svg
               aria-hidden="true"
               width="16"
@@ -102,6 +106,7 @@ function App() {
             {status === 'starting' ? 'Cancel' : active ? 'Stop' : 'Play'}
           </button>
           <button
+            className="key"
             onPointerDown={event => {
               if (event.isPrimary && event.button === 0) tap();
             }}
