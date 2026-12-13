@@ -26,22 +26,41 @@ The pulse in beats per minute, from `20` to `400`. Decimals are allowed.
 
 > `number | readonly ('accent' | 'regular' | 'silent')[]` | defaults to `4`
 
-A count accents beat one. A pattern sets the sound of each beat in order. Both accept 1 to 16 beats per bar. Accents sound at 880 Hz and regular beats at 440 Hz. A silent beat also mutes its subdivisions.
+A count accents beat one. A pattern sets the sound of each beat in order. Both accept 1 to 16 beats per bar. With the default sound, accents sound at 880 Hz and regular beats at 440 Hz. A silent beat also mutes its subdivisions.
 
 Changing the number of beats takes effect on the next downbeat. The current bar keeps its original pattern and subdivision until then.
 
+### alternateBeats
+
+> `number` | optional
+
+Set the length of even-numbered bars to an integer from `1` to `16`. These bars accent beat one. Odd-numbered bars use `beats`. The duration of one beat stays the same.
+
 ### subdivision
 
-> `number` | defaults to `1`
+> `number | 'swing' | 'shuffle'` | defaults to `1`
 
-Number of evenly spaced clicks per beat, including the click on the beat. Accepts integers from `1` to `4`. Changing this count leaves the pulse unchanged.
+Integers from `1` to `4` divide each beat evenly. Both swing and shuffle play two clicks per beat. Swing places the second click 60% through the beat. Shuffle puts it two thirds through, on the last triplet subdivision.
+
+### crossBeats
+
+> `number` | optional
+
+Layer a higher voice over the beat pattern. It plays `2` to `16` evenly spaced clicks per bar, starting on beat one. For a 3:2 polyrhythm, set `crossBeats` to `3` and `beats` to `2`. Muting an individual beat leaves the second voice playing.
+
+### sound
+
+> `'sine' | 'wood' | 'bell'` | defaults to `'sine'`
+
+Choose a pure tone, a short wooden tick or a ringing bell for the main voice.
 
 ### practice
 
-> `{ playBars: number, silentBars: number } | { everyBars: number, stepBpm: number, targetBpm: number }` | optional
+> `{ playBars: number, silentBars: number } | { everyBars: number, stepBpm: number, targetBpm: number } | { omitProbability: number }` | optional
 
+- **Random omissions** skip each click independently with probability `omitProbability` from `0` to `1`. The beat and subdivision counters keep moving.
 - **Gaps** repeat `playBars` bars with the click and `silentBars` bars without it. The pulse continues through the silence.
-- **Tempo training** moves the tempo up or down by `stepBpm` every `everyBars` bars and holds at `targetBpm`. Stopping resets the tempo to `bpm`.
+- **Tempo training** moves the tempo up or down by `stepBpm` after each group of `everyBars` bars and holds at `targetBpm`. Stopping resets the tempo to `bpm`.
 
 Bar counts are integers from `1` to `64`. The step is a positive integer up to `380`. The target uses the same range as `bpm`. Omit `practice` for a steady click.
 

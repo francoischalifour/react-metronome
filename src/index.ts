@@ -101,12 +101,34 @@ export function useMetronome({
   bpm,
   beats,
   subdivision,
+  alternateBeats,
+  crossBeats,
+  sound,
   volume,
   practice,
 }: MetronomeOptions = {}): Metronome {
   const rhythm = useMemo(
-    () => resolveRhythm({ bpm, beats, subdivision, volume, practice }),
-    [bpm, beats, subdivision, volume, practice]
+    () =>
+      resolveRhythm({
+        bpm,
+        beats,
+        subdivision,
+        alternateBeats,
+        crossBeats,
+        sound,
+        volume,
+        practice,
+      }),
+    [
+      bpm,
+      beats,
+      subdivision,
+      alternateBeats,
+      crossBeats,
+      sound,
+      volume,
+      practice,
+    ]
   );
   const [state, setState] = useState<Playback>(idle);
   const [player] = useState(() => createPlayer(setState));

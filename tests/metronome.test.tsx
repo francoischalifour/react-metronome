@@ -495,3 +495,119 @@ test('keeps the gap on schedule when the next bar gets shorter', async () => {
   expect(clicks.map(click => Math.round(click.time * 2))).toEqual([0, 1, 3, 5]);
   await page.close();
 });
+
+test.each([
+  {
+    name: 'swing eighths',
+    options: { subdivision: 'swing' },
+    seconds: 1,
+    times: [0, 0.3, 0.5, 0.8],
+  },
+  {
+    name: 'triplet shuffle',
+    options: { subdivision: 'shuffle' },
+    seconds: 1,
+    times: [0, 1 / 3, 0.5, 5 / 6],
+  },
+  {
+    name: 'three over two',
+    options: { beats: 2, crossBeats: 3 },
+    seconds: 1.1,
+    times: [0, 1 / 3, 0.5, 2 / 3, 1],
+  },
+  {
+    name: 'four over three',
+    options: { beats: 3, crossBeats: 4 },
+    seconds: 1.6,
+    times: [0, 0.375, 0.5, 0.75, 1, 1.125, 1.5],
+  },
+  {
+    name: 'total omission',
+    options: { practice: { omitProbability: 1 } },
+    seconds: 2,
+    times: [],
+  },
+] satisfies {
+  name: string;
+  options: MetronomeOptions;
+  seconds: number;
+  times: number[];
+}[])('renders $name on the beat grid', async ({ options, seconds, times }) => {
+  const page = await offlinePage(seconds);
+  await page.evaluate(options => window.app.render(options), options);
+  const clicks = await listen(page);
+  expect(clicks).toHaveLength(times.length);
+  clicks.forEach(({ time, peak }, i) => {
+    expect(time).toBeCloseTo(times[i]!, 3);
+    expect(peak).toBeLessThanOrEqual(1);
+  });
+  await page.close();
+});
+
+test('alternates three and four beats while keeping a steady quarter note', async () => {
+  const page = await offlinePage(5.25);
+  await page.evaluate(() => window.app.render({ beats: 3, alternateBeats: 4 }));
+  const clicks = await listen(page);
+  expect(clicks).toHaveLength(11);
+  expect(
+    clicks.filter(c => c.hz > 660).map(c => Math.round(c.time * 2))
+  ).toEqual([0, 3, 7, 10]);
+  await page.close();
+});
+
+test('wood decays faster than the classic click and bell rings longer', async () => {
+  const lengths = [];
+  for (const sound of ['wood', 'sine', 'bell'] as const) {
+    const page = await offlinePage(0.5);
+    await page.evaluate(sound => window.app.render({ sound }), sound);
+    const clicks = await listen(page);
+    expect(clicks).toHaveLength(1);
+    lengths.push(clicks[0]!.end);
+    await page.close();
+  }
+  expect(lengths[0]).toBeLessThan(lengths[1]!);
+  expect(lengths[1]).toBeLessThan(lengths[2]!);
+});
+
+test('changing the target while accelerating keeps the tempo already reached', async () => {
+  const page = await offlinePage(1.3);
+  await page.evaluate(() =>
+    window.app.render({
+      beats: 1,
+      practice: { stepBpm: 60, everyBars: 1, targetBpm: 240 },
+    })
+  );
+  await page.getByText('Start').click();
+  await page.evaluate(async () => {
+    const paused = window.offline.suspend(0.61);
+    window.rendered = window.offline.startRendering();
+    await paused;
+    window.app.render({
+      beats: 1,
+      practice: { stepBpm: 60, everyBars: 1, targetBpm: 200 },
+    });
+    await OfflineAudioContext.prototype.resume.call(window.offline);
+  });
+  const clicks = await listen(page);
+  expect(clicks).toHaveLength(4);
+  expect(clicks[2]!.time).toBeCloseTo(0.5 + 1 / 3, 3);
+  expect(clicks[3]!.time).toBeCloseTo(0.5 + 1 / 3 + 0.3, 3);
+  await page.close();
+});
+
+test('a live timbre change preserves the next cross-rhythm attack', async () => {
+  const page = await offlinePage(1);
+  await page.evaluate(() => window.app.render({ beats: 2, crossBeats: 3 }));
+  await page.getByText('Start').click();
+  await page.evaluate(async () => {
+    const paused = window.offline.suspend(0.2);
+    window.rendered = window.offline.startRendering();
+    await paused;
+    window.app.render({ beats: 2, crossBeats: 3, sound: 'wood' });
+    await OfflineAudioContext.prototype.resume.call(window.offline);
+  });
+  const clicks = await listen(page);
+  expect(clicks).toHaveLength(4);
+  expect(clicks[1]!.time).toBeCloseTo(1 / 3, 3);
+  await page.close();
+});
