@@ -78,7 +78,7 @@ function createPlayer(publish: (state: Playback) => void) {
     },
     dispose() {
       mounted = false;
-      release();
+      stop();
     },
   };
 }

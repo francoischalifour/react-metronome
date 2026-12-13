@@ -2,7 +2,7 @@ import {
   useMetronome,
   type MetronomeOptions,
 } from '@francoischalifour/react-metronome';
-import { StrictMode, useEffect } from 'react';
+import { Activity, StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 
 const root = createRoot(
@@ -36,10 +36,17 @@ function App(options: MetronomeOptions) {
   );
 }
 
-function render(options: MetronomeOptions) {
+const initialOptions = { beatsPerMeasure: 5, subdivision: 3, tempo: 120 };
+
+function render(
+  options: MetronomeOptions = initialOptions,
+  mode: 'hidden' | 'visible' = 'visible'
+) {
   root.render(
     <StrictMode>
-      <App {...options} />
+      <Activity mode={mode}>
+        <App {...options} />
+      </Activity>
     </StrictMode>
   );
 }
@@ -53,4 +60,4 @@ declare global {
   }
 }
 window.app = app;
-render({ beatsPerMeasure: 5, subdivision: 3, tempo: 120 });
+render();

@@ -127,6 +127,22 @@ test('plays, changes tempo live, stops and restarts on beat one', async () => {
   await page.close();
 });
 
+test('restores a stopped metronome after React hides playback', async () => {
+  const page = await browser.newPage();
+  await mount(page);
+  const control = page.getByRole('button').first();
+  await page.getByText('Stop').waitFor();
+  await page.evaluate(() => window.app.render(undefined, 'hidden'));
+  await control.waitFor({ state: 'hidden' });
+  await page.evaluate(() => window.app.render());
+  await control.waitFor();
+  expect(await control.textContent()).toBe('Start');
+  expect(await page.locator('output').textContent()).toBe('0.0');
+  await control.click();
+  await page.getByText('Stop').waitFor();
+  await page.close();
+});
+
 test('ignores a stale resume rejection after cancellation', async () => {
   const page = await browser.newPage();
   await page.evaluate(() => {
