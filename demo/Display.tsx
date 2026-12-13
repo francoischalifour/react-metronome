@@ -1,6 +1,16 @@
 import type { MetronomeSnapshot } from '@francoischalifour/react-metronome';
+import { useEffect, useState } from 'react';
 
 import { pulse } from './sessions';
+
+function StartupStatus() {
+  const [delayed, setDelayed] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDelayed(true), 750);
+    return () => clearTimeout(timer);
+  }, []);
+  return delayed ? 'Starting' : 'Playing';
+}
 
 interface DisplayProps {
   playback: MetronomeSnapshot;
@@ -26,20 +36,20 @@ export function Display({
     isGap,
     countInRemaining,
   } = playback;
+
+  function label() {
+    if (tapping) return 'Tap again';
+    if (countInRemaining) return 'Count in · ' + countInRemaining;
+    if (pending) return 'Next bar';
+    if (isGap) return 'Silent bar';
+    if (status === 'starting') return <StartupStatus />;
+    return status;
+  }
+
   return (
     <div className="display">
       <div className="info">
-        <output className={tapping ? 'lit' : undefined}>
-          {tapping
-            ? 'Tap again'
-            : countInRemaining
-              ? 'Count in · ' + countInRemaining
-              : pending
-                ? 'Next bar'
-                : isGap
-                  ? 'Silent bar'
-                  : status}
-        </output>
+        <output className={tapping ? 'lit' : undefined}>{label()}</output>
         {clock}
         <span aria-live="off">
           Beat {isGap ? '–' : beat || '–'} / {beats.length}

@@ -598,6 +598,7 @@ test('a timed practice stops at one minute and can be restarted', async () => {
   const play = page.getByRole('button', { name: 'Play' });
   await play.click();
   await page.getByRole('button', { name: 'Stop' }).waitFor();
+  await page.getByText('Beat 1 / 4').waitFor();
   await page.getByText('01:00').waitFor();
   await page.clock.fastForward(61000);
   await play.waitFor();
@@ -836,4 +837,28 @@ test('leaving an idle tab preserves exercises saved in another tab', async () =>
   } finally {
     await context.close();
   }
+});
+
+test('Play becomes Stop immediately while audio is blocked, without inventing a beat', async () => {
+  const page = await browser.newPage({ isMobile: true, hasTouch: true });
+  await page.addInitScript(() => {
+    window.AudioContext = class extends AudioContext {
+      override resume() {
+        return new Promise<void>(() => {});
+      }
+    };
+  });
+  await openApp(page);
+  const play = page.getByRole('button', { name: 'Play' });
+  await play.tap();
+  const stop = page.getByRole('button', { name: 'Stop' });
+  expect(await stop.isVisible()).toBe(true);
+  expect(await page.getByText('Starting', { exact: true }).isVisible()).toBe(
+    false
+  );
+  await page.getByText('Starting', { exact: true }).waitFor({ timeout: 2000 });
+  expect(await page.getByText('Beat – / 4').isVisible()).toBe(true);
+  await stop.tap();
+  expect(await play.isVisible()).toBe(true);
+  await page.close();
 });

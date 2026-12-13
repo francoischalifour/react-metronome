@@ -167,7 +167,7 @@ function App() {
             >
               <path d={active ? 'M1 1h14v14H1z' : 'M2 0L16 8L2 16Z'} />
             </svg>
-            {status === 'starting' ? 'Cancel' : active ? 'Stop' : 'Play'}
+            {active ? 'Stop' : 'Play'}
           </button>
           <button
             className="key tap"
