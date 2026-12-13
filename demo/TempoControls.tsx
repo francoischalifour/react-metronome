@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 const minTempo = 30;
 const maxTempo = 300;
@@ -98,10 +98,13 @@ function TempoButton({
 function TempoDial({ tempo, onChange }: DialProps) {
   const input = useRef<HTMLInputElement>(null);
   const drag = useRef<((x: number, y: number) => number) | null>(null);
+  // Focus follows a drag so arrow keys keep working, but only keyboard focus shows a ring.
+  const [pointerFocus, setPointerFocus] = useState(false);
 
   function startDrag(event: React.PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0 || drag.current) return;
     event.preventDefault();
+    setPointerFocus(true);
     input.current?.focus({ preventScroll: true });
     const target = event.currentTarget;
     target.setPointerCapture(event.pointerId);
@@ -135,7 +138,7 @@ function TempoDial({ tempo, onChange }: DialProps) {
 
   return (
     <div
-      className="dial"
+      className={pointerFocus ? 'dial pointer-focus' : 'dial'}
       onPointerDown={startDrag}
       onLostPointerCapture={event => {
         if (event.isPrimary) drag.current = null;
@@ -168,6 +171,7 @@ function TempoDial({ tempo, onChange }: DialProps) {
         value={tempo}
         aria-valuetext={`${tempo} BPM`}
         onChange={event => onChange(event.target.valueAsNumber)}
+        onBlur={() => setPointerFocus(false)}
       />
     </div>
   );
