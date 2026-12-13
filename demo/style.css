@@ -372,9 +372,6 @@ select {
   background: currentColor;
   border-radius: 0.5px;
 }
-.beat-count i:first-child {
-  height: 18px;
-}
 .beats select {
   --icon-space: 52px;
   font-variant-numeric: tabular-nums;
