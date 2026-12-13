@@ -83,7 +83,6 @@ export function Shortcuts({ toggle, stop, tap, adjust }: ShortcutsProps) {
   return (
     <>
       <button
-        className="help"
         aria-label="Keyboard shortcuts"
         title="Keyboard shortcuts"
         aria-haspopup="dialog"
@@ -102,7 +101,7 @@ export function Shortcuts({ toggle, stop, tap, adjust }: ShortcutsProps) {
           <path d="M4 5h14M4 8h14" strokeDasharray="2 2" />
           <path d="M7 11h8" />
         </svg>
-        <span>Shortcuts</span>
+        Shortcuts
       </button>
       <dialog ref={guide} aria-labelledby="guide-title" onClose={restoreFocus}>
         <h2 id="guide-title">Keyboard shortcuts</h2>

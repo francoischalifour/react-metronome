@@ -63,8 +63,8 @@ function App() {
   }
 
   return (
-    <main>
-      <header>
+    <>
+      <main>
         <h1>
           <svg aria-hidden="true" width="22" height="20" viewBox="0 0 25 22">
             <path
@@ -75,6 +75,128 @@ function App() {
           </svg>
           React Metronome
         </h1>
+
+        <Display
+          tempo={tempo}
+          beats={beats}
+          division={division}
+          beat={beat}
+          subBeat={subBeat}
+          status={status}
+        />
+        <output className="sr-only">{message}</output>
+        <section aria-label="Tempo">
+          <button
+            aria-label="Decrease tempo"
+            aria-disabled={tempo === minTempo}
+            onClick={() => adjust(-1)}
+          >
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
+              <path d="M3 12h18" stroke="currentColor" strokeWidth="2" />
+            </svg>
+          </button>
+          <input
+            aria-label="Tempo in beats per minute"
+            type="range"
+            min={minTempo}
+            max={maxTempo}
+            value={tempo}
+            aria-valuetext={`${tempo} BPM`}
+            onChange={event => {
+              setMessage('');
+              setTempo(event.target.valueAsNumber);
+            }}
+          />
+          <button
+            aria-label="Increase tempo"
+            aria-disabled={tempo === maxTempo}
+            onClick={() => adjust(1)}
+          >
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
+              <path
+                d="M3 12h18M12 3v18"
+                stroke="currentColor"
+                strokeWidth="2"
+              />
+            </svg>
+          </button>
+        </section>
+        <div className="settings">
+          <label className="menu">
+            Beats per bar
+            <select
+              className="beats"
+              value={beats}
+              onChange={e => setBeats(Number(e.target.value))}
+            >
+              {Array.from({ length: 12 }, (_, i) => (
+                <option key={i}>{i + 1}</option>
+              ))}
+            </select>
+          </label>
+          <label className="menu subdivision">
+            Subdivision
+            <select
+              value={division}
+              onChange={e => setDivision(Number(e.target.value))}
+            >
+              {subdivisions.map((name, i) => (
+                <option key={name} value={i + 1}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="accent"
+            role="switch"
+            aria-checked={accent}
+            onClick={() => setAccent(!accent)}
+            onKeyDown={preventRepeat}
+          >
+            Accent beat 1<span aria-hidden="true">{accent ? 'On' : 'Off'}</span>
+          </button>
+          <label className="volume">
+            Volume <span aria-hidden="true">{volume}%</span>
+            <input
+              type="range"
+              value={volume}
+              aria-valuetext={`${volume}%`}
+              onChange={event => setVolume(event.target.valueAsNumber)}
+            />
+          </label>
+        </div>
+        <div className="actions">
+          <button className="play" onClick={toggle} onKeyDown={preventRepeat}>
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="currentColor"
+            >
+              <path d={active ? 'M1 1h14v14H1z' : 'M2 0L16 8L2 16Z'} />
+            </svg>
+            {status === 'starting' ? 'Cancel' : active ? 'Stop' : 'Play'}
+          </button>
+          <button onClick={tap} onKeyDown={preventRepeat}>
+            <svg
+              aria-hidden="true"
+              width="22"
+              height="18"
+              viewBox="0 0 22 18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            >
+              <path d="M0 10h5l3-7 5 12 3-7h6" />
+            </svg>
+            Tap tempo
+          </button>
+        </div>
+        {error && <p role="alert">{error.message}</p>}
+      </main>
+      <footer>
         <Shortcuts toggle={toggle} stop={stop} tap={tap} adjust={adjust} />
         <a href="https://github.com/francoischalifour/react-metronome">
           GitHub
@@ -87,123 +209,8 @@ function App() {
             />
           </svg>
         </a>
-      </header>
-      <Display
-        tempo={tempo}
-        beats={beats}
-        division={division}
-        beat={beat}
-        subBeat={subBeat}
-        status={status}
-      />
-      <output className="sr-only">{message}</output>
-      <section aria-label="Tempo">
-        <button
-          aria-label="Decrease tempo"
-          aria-disabled={tempo === minTempo}
-          onClick={() => adjust(-1)}
-        >
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
-            <path d="M3 12h18" stroke="currentColor" strokeWidth="2" />
-          </svg>
-        </button>
-        <input
-          aria-label="Tempo in beats per minute"
-          type="range"
-          min={minTempo}
-          max={maxTempo}
-          value={tempo}
-          aria-valuetext={`${tempo} BPM`}
-          onChange={event => {
-            setMessage('');
-            setTempo(event.target.valueAsNumber);
-          }}
-        />
-        <button
-          aria-label="Increase tempo"
-          aria-disabled={tempo === maxTempo}
-          onClick={() => adjust(1)}
-        >
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
-            <path d="M3 12h18M12 3v18" stroke="currentColor" strokeWidth="2" />
-          </svg>
-        </button>
-      </section>
-      <div className="settings">
-        <label className="menu">
-          Beats per bar
-          <select
-            className="beats"
-            value={beats}
-            onChange={e => setBeats(Number(e.target.value))}
-          >
-            {Array.from({ length: 12 }, (_, i) => (
-              <option key={i}>{i + 1}</option>
-            ))}
-          </select>
-        </label>
-        <label className="menu subdivision">
-          Subdivision
-          <select
-            value={division}
-            onChange={e => setDivision(Number(e.target.value))}
-          >
-            {subdivisions.map((name, i) => (
-              <option key={name} value={i + 1}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          className="accent"
-          role="switch"
-          aria-checked={accent}
-          onClick={() => setAccent(!accent)}
-          onKeyDown={preventRepeat}
-        >
-          Accent beat 1<span aria-hidden="true">{accent ? 'On' : 'Off'}</span>
-        </button>
-        <label className="volume">
-          Volume <span aria-hidden="true">{volume}%</span>
-          <input
-            type="range"
-            value={volume}
-            aria-valuetext={`${volume}%`}
-            onChange={event => setVolume(event.target.valueAsNumber)}
-          />
-        </label>
-      </div>
-      <div className="actions">
-        <button className="play" onClick={toggle} onKeyDown={preventRepeat}>
-          <svg
-            aria-hidden="true"
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="currentColor"
-          >
-            <path d={active ? 'M1 1h14v14H1z' : 'M2 0L16 8L2 16Z'} />
-          </svg>
-          {status === 'starting' ? 'Cancel' : active ? 'Stop' : 'Play'}
-        </button>
-        <button onClick={tap} onKeyDown={preventRepeat}>
-          <svg
-            aria-hidden="true"
-            width="22"
-            height="18"
-            viewBox="0 0 22 18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-          >
-            <path d="M0 10h5l3-7 5 12 3-7h6" />
-          </svg>
-          Tap tempo
-        </button>
-      </div>
-      {error && <p role="alert">{error.message}</p>}
-    </main>
+      </footer>
+    </>
   );
 }
 

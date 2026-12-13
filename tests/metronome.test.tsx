@@ -419,6 +419,28 @@ test('playground shortcuts respect focus, native controls and the shortcut prefe
   await page.close();
 });
 
+test('the instrument fills the phone above the shortcuts and GitHub footer', async () => {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 393, height: 852 },
+  });
+  await openPlayground(page);
+  const footer = page.getByRole('contentinfo');
+  const frame = await page.getByRole('main').boundingBox();
+  const bar = await footer.boundingBox();
+  expect(frame).toMatchObject({ x: 0, y: 0, width: 393, height: bar?.y });
+  expect(await footer.evaluate(el => el.getBoundingClientRect().bottom)).toBe(
+    852
+  );
+  expect(await footer.getByRole('link', { name: 'GitHub' }).isVisible()).toBe(
+    true
+  );
+  await footer.getByRole('button', { name: 'Keyboard shortcuts' }).tap();
+  await page.getByRole('dialog').waitFor();
+  await page.close();
+});
+
 test('touch playback and settings survive rotation on a small phone', async () => {
   const page = await browser.newPage({
     isMobile: true,
