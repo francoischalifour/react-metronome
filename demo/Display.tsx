@@ -1,5 +1,5 @@
 import type { useMetronome } from '../src/index';
-import type { Pattern } from './Practice';
+import type { Pattern } from './sessions';
 
 interface DisplayProps {
   beats: Pattern;
@@ -10,6 +10,8 @@ interface DisplayProps {
   isGap: boolean;
   pending: boolean;
   tapping: boolean;
+  clock: React.ReactNode;
+  alternate: boolean;
   onBeat: (index: number) => void;
 }
 
@@ -22,6 +24,8 @@ export function Display({
   isGap,
   pending,
   tapping,
+  clock,
+  alternate,
   onBeat,
 }: DisplayProps) {
   return (
@@ -36,6 +40,7 @@ export function Display({
                 ? 'Silent bar'
                 : status}
         </output>
+        {clock}
         <span aria-live="off">
           Beat {isGap ? '–' : beat || '–'} / {beats.length}
         </span>
@@ -47,9 +52,9 @@ export function Display({
             className={`pulses ${sound}`}
             key={i}
             aria-label={`Beat ${i + 1}, ${sound}`}
-            aria-disabled={pending}
+            aria-disabled={pending || alternate}
             onClick={() => {
-              if (!pending) onBeat(i);
+              if (!pending && !alternate) onBeat(i);
             }}
           >
             {Array.from({ length: subdivision }, (_, j) => (

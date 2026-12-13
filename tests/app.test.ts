@@ -110,6 +110,9 @@ test('app shortcuts respect focus, native controls and the shortcut preference',
   );
   await page.keyboard.press('ArrowDown');
   expect(await tempo.inputValue()).toBe('300');
+  await page.reload();
+  await help.click();
+  expect(await page.getByRole('checkbox').isChecked()).toBe(false);
   await page.close();
 });
 
@@ -346,6 +349,87 @@ test('choose a pattern with the keyboard and dismiss the picker without leaving 
     .waitFor({ state: 'hidden' });
   expect(await page.getByRole('dialog', { name: 'Practice' }).isVisible()).toBe(
     true
+  );
+  await page.close();
+});
+
+test('recalls a saved exercise independently from the last used settings', async () => {
+  const page = await browser.newPage();
+  await openApp(page);
+  const practice = page.getByRole('button', { name: /Practice/ });
+  function menu(name: string) {
+    return page.getByRole('combobox', { name });
+  }
+  await practice.click();
+  await page.getByRole('tab', { name: 'Rhythm' }).click();
+  await menu('Polyrhythm').selectOption('4:3');
+  await menu('Sound').selectOption('bell');
+  await menu('Feel').selectOption('shuffle');
+  await page.getByRole('tab', { name: 'Training' }).click();
+  await page.getByText('Random', { exact: true }).click();
+  await page.getByRole('tab', { name: 'Session' }).click();
+  await page.getByLabel('Preset name').fill('Warmup');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('tab', { name: 'Rhythm' }).click();
+  await menu('Alternate bar').selectOption('5');
+  await menu('Sound').selectOption('wood');
+  await page.reload();
+  await page.getByRole('button', { name: 'Play' }).waitFor();
+  await practice.click();
+  await page.getByRole('tab', { name: 'Rhythm' }).click();
+  expect(await menu('Sound').inputValue()).toBe('wood');
+  expect(await menu('Alternate bar').inputValue()).toBe('5');
+  await page.getByRole('tab', { name: 'Session' }).click();
+  await page.getByRole('button', { name: /^Warmup/ }).click();
+  await page.getByRole('tab', { name: 'Rhythm' }).click();
+  expect(await menu('Sound').inputValue()).toBe('bell');
+  expect(await menu('Polyrhythm').inputValue()).toBe('4:3');
+  expect(await menu('Feel').inputValue()).toBe('shuffle');
+  await page.getByRole('tab', { name: 'Training' }).click();
+  expect(await page.getByRole('radio', { name: 'Random' }).isChecked()).toBe(
+    true
+  );
+  await page.getByRole('tab', { name: 'Session' }).click();
+  await page.getByRole('button', { name: 'Remove Warmup' }).click();
+  expect(await page.getByRole('button', { name: /^Warmup/ }).count()).toBe(0);
+  await page.close();
+});
+test('a timed practice stops at one minute and can be restarted', async () => {
+  const page = await browser.newPage();
+  await page.clock.install();
+  await openApp(page);
+  await page.getByRole('button', { name: /Practice/ }).click();
+  await page.getByRole('tab', { name: 'Session' }).click();
+  await page
+    .getByRole('combobox', { name: 'Practice timer' })
+    .selectOption('1');
+  await page.getByRole('button', { name: 'Done' }).click();
+  const play = page.getByRole('button', { name: 'Play' });
+  await play.click();
+  await page.getByRole('button', { name: 'Stop' }).waitFor();
+  await page.getByText('01:00').waitFor();
+  await page.clock.fastForward(61000);
+  await play.waitFor();
+  expect(await page.getByRole('timer').textContent()).toContain('Done');
+  await play.click();
+  await page.getByRole('button', { name: 'Stop' }).waitFor();
+  await page.getByText('01:00').waitFor();
+  await page.close();
+});
+
+test('keyboard navigation moves across practice panels without changing tempo', async () => {
+  const page = await browser.newPage();
+  await openApp(page);
+  await page.getByRole('button', { name: /Practice/ }).press('Enter');
+  await page.getByRole('tab', { name: 'Training' }).press('ArrowRight');
+  await page.getByRole('tabpanel', { name: 'Rhythm' }).waitFor();
+  await page.keyboard.press('End');
+  await page.getByRole('tabpanel', { name: 'Session' }).waitFor();
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('tabpanel', { name: 'Training' }).waitFor();
+  await page.keyboard.press('Escape');
+  expect(await page.getByRole('slider', { name: /Tempo/ }).inputValue()).toBe(
+    '120'
   );
   await page.close();
 });

@@ -3,18 +3,28 @@ import { createRoot } from 'react-dom/client';
 
 import { useMetronome } from '../src/index';
 import { Display } from './Display';
-import { Practice, bar, cycle, type Training } from './Practice';
+import { Practice } from './Practice';
 import { RhythmSelect } from './RhythmSelect';
+import { useSessions, bar, cycle } from './sessions';
 import { Shortcuts } from './Shortcuts';
 import { TempoControls, clampTempo } from './TempoControls';
+import { Timer } from './Timer';
 import { useTapTempo } from './useTapTempo';
 
 function App() {
-  const [bpm, setBpm] = useState(120);
-  const [beats, setBeats] = useState(() => bar(4));
-  const [subdivision, setSubdivision] = useState(1);
-  const [volume, setVolume] = useState(70);
-  const [practice, setPractice] = useState<Training>();
+  const session = useSessions();
+  const { settings, change } = session;
+  const {
+    bpm,
+    beats,
+    subdivision,
+    volume,
+    practice,
+    alternateBeats,
+    crossBeats,
+    sound,
+    minutes,
+  } = settings;
   const [message, setMessage] = useState('');
   const {
     status,
@@ -27,13 +37,18 @@ function App() {
     beats: playingBeats,
     subdivision: playingSubdivision,
     isGap,
+    bar: barNumber,
   } = useMetronome({
     bpm,
     beats,
     subdivision,
     volume: volume / 100,
+    alternateBeats,
+    crossBeats,
+    sound,
     practice,
   });
+  const alternate = !!alternateBeats && barNumber > 0 && barNumber % 2 === 0;
   const tempo = practice && 'stepBpm' in practice ? playingBpm : bpm;
   const active = status === 'playing' || status === 'starting';
   function toggle() {
@@ -49,7 +64,7 @@ function App() {
 
   function changeTempo(value: number) {
     const next = clampTempo(value);
-    setBpm(next);
+    change({ bpm: next });
     setMessage(`${next} beats per minute`);
   }
 
@@ -63,9 +78,19 @@ function App() {
         <h1 className="sr-only">React Metronome</h1>
         <Display
           beats={playingBeats}
-          pending={beats.length !== playingBeats.length}
+          pending={
+            (alternate ? alternateBeats : beats.length) !== playingBeats.length
+          }
+          alternate={alternate}
+          clock={
+            <Timer
+              playing={status === 'playing'}
+              minutes={minutes}
+              stop={stop}
+            />
+          }
           isGap={isGap}
-          onBeat={index => setBeats(current => cycle(current, index))}
+          onBeat={index => change({ beats: cycle(beats, index) })}
           subdivision={playingSubdivision}
           beat={beat}
           subBeat={subBeat}
@@ -78,36 +103,30 @@ function App() {
           adjust={adjust}
           onChange={value => {
             setMessage('');
-            setBpm(value);
+            change({ bpm: value });
           }}
         />
         <div className="settings">
           <RhythmSelect
             setting="beats"
             value={beats.length}
-            onChange={length => setBeats(bar(length))}
+            onChange={length =>
+              change({ beats: bar(length), crossBeats: undefined })
+            }
           />
           <RhythmSelect
             setting="subdivision"
-            value={subdivision}
-            onChange={setSubdivision}
+            value={typeof subdivision === 'number' ? subdivision : 2}
+            onChange={value => change({ subdivision: value })}
           />
-          <Practice
-            beats={beats}
-            subdivision={subdivision}
-            training={practice}
-            bpm={bpm}
-            onBeats={setBeats}
-            onSubdivision={setSubdivision}
-            onTraining={setPractice}
-          />
+          <Practice {...session} />
           <label className="volume">
             Volume <span aria-hidden="true">{volume}%</span>
             <input
               type="range"
               value={volume}
               aria-valuetext={`${volume}%`}
-              onChange={event => setVolume(event.target.valueAsNumber)}
+              onChange={event => change({ volume: event.target.valueAsNumber })}
             />
           </label>
         </div>
@@ -150,7 +169,14 @@ function App() {
         {error && <p role="alert">{error.message}</p>}
       </main>
       <footer>
-        <Shortcuts toggle={toggle} stop={stop} tap={tap} adjust={adjust} />
+        <Shortcuts
+          enabled={session.shortcuts}
+          setEnabled={session.setShortcuts}
+          toggle={toggle}
+          stop={stop}
+          tap={tap}
+          adjust={adjust}
+        />
         <a href="https://github.com/francoischalifour/react-metronome">
           {/* GitHub mark from Primer Octicons (MIT) */}
           <svg

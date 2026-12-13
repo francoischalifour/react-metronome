@@ -1,15 +1,23 @@
-import { useLayoutEffect, useEffectEvent, useRef, useState } from 'react';
+import { useLayoutEffect, useEffectEvent, useRef } from 'react';
 
 interface ShortcutsProps {
+  enabled: boolean;
+  setEnabled: (enabled: boolean) => void;
   toggle: () => void;
   stop: () => void;
   tap: () => void;
   adjust: (delta: number) => void;
 }
 
-export function Shortcuts({ toggle, stop, tap, adjust }: ShortcutsProps) {
+export function Shortcuts({
+  toggle,
+  stop,
+  tap,
+  adjust,
+  enabled,
+  setEnabled,
+}: ShortcutsProps) {
   const guide = useRef<HTMLDialogElement>(null);
-  const [enabled, setEnabled] = useState(true);
 
   // WebKit can leave focus inside a closed dialog opened from the page body.
   function restoreFocus() {

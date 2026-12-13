@@ -668,11 +668,15 @@
     & dialog {
       max-height: calc(100dvh - 24px);
       --inset: clamp(16px, 5vw, 24px);
-      padding: 0 var(--inset) var(--inset);
-      overscroll-behavior: contain;
-      scroll-padding-block-start: 72px;
+      padding: 0 var(--inset);
+      height: 500px;
+      &[open] {
+        display: grid;
+        grid-template-rows: auto auto minmax(0, 1fr);
+      }
+      grid-template-columns: minmax(0, 1fr);
     }
-    & form {
+    & form[method='dialog'] {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -681,8 +685,7 @@
       z-index: 2;
       background: #f7f7f7;
       margin-inline: calc(-1 * var(--inset));
-      padding: 12px var(--inset);
-      border-bottom: 1px solid #0001;
+      padding: 14px var(--inset);
       & button {
         margin: 0;
         width: 80px;
@@ -751,7 +754,7 @@
     }
   }
   .modes {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 4px;
     margin-top: 8px;
     padding: 4px;
@@ -773,6 +776,136 @@
     }
   }
 
+  .practice {
+    & [role='tabpanel'] {
+      overflow: auto;
+      overscroll-behavior: contain;
+      margin-inline: calc(-1 * var(--inset));
+      padding: 0 var(--inset) var(--inset);
+      scroll-padding-block: 12px;
+      & .menu {
+        min-width: 0;
+      }
+    }
+    & .practice-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      background: linear-gradient(#d5d5d5, #e4e4e4);
+      border-radius: 16px;
+      box-shadow:
+        inset 0 1px 3px #0003,
+        0 1px white;
+      & button {
+        margin: 0;
+        flex-direction: column;
+        gap: 5px;
+        min-height: 60px;
+        border-radius: 12px;
+        font-size: 13px;
+        font-weight: 550;
+        color: var(--legend);
+        outline-offset: 1px;
+        &:hover {
+          color: var(--ink);
+        }
+        &[aria-selected='true'] {
+          color: var(--ink);
+          background: var(--light-key);
+          box-shadow:
+            inset 0 1px white,
+            0 1px 2px #0003,
+            0 3px 6px #0001;
+        }
+      }
+    }
+    & .save,
+    & .saved {
+      display: flex;
+      gap: 10px;
+      align-items: end;
+    }
+    & .save label {
+      display: block;
+      flex: 1;
+      min-width: 0;
+      margin-top: 16px;
+    }
+    & .save input {
+      display: block;
+      background: white;
+      border: 1px solid #aaa;
+      border-radius: 10px;
+      padding-inline: 10px;
+      margin-top: 6px;
+      cursor: text;
+      width: 100%;
+      height: 44px;
+      font: 400 16px var(--sans);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    & .save button {
+      width: 72px;
+    }
+    & .save button:disabled {
+      color: #666;
+      cursor: default;
+    }
+    & .saved {
+      scroll-margin-bottom: 16px;
+    }
+    & .saved button:first-child {
+      min-width: 0;
+      justify-content: space-between;
+      text-align: left;
+      padding-inline: 12px;
+      overflow-wrap: anywhere;
+    }
+    & .saved button:last-child {
+      width: 44px;
+      font-size: 20px;
+    }
+    & small {
+      white-space: nowrap;
+      color: var(--legend);
+    }
+  }
+  .voices {
+    margin-top: 16px;
+    background: #e1e1e1;
+    border-radius: 10px;
+    padding: 10px;
+    box-shadow:
+      inset 0 1px 3px #0002,
+      0 1px white;
+    & div {
+      display: flex;
+      gap: 3px;
+    }
+    & div + div {
+      margin-top: 5px;
+      color: #777;
+    }
+    & i {
+      flex: 1;
+      background: #0001;
+      border-radius: 2px;
+      height: 10px;
+      border-inline-start: 5px solid currentColor;
+    }
+  }
+  .info time {
+    font-variant-numeric: tabular-nums;
+    color: var(--legend);
+  }
+  @media (width < 380px) {
+    .practice .modes label {
+      font-size: 10px;
+      letter-spacing: 0;
+    }
+  }
   .volume {
     display: grid;
     grid-template-columns: 1fr auto;
