@@ -4,6 +4,11 @@ React Metronome is a browser app for practicing rhythm. Tap in a tempo, follow t
 
 The app runs on [`useMetronome`](#use-the-hook), a React hook you can use to build your own controls.
 
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/7240c9fd-40f0-4d32-9b8b-cf8833feefce" alt="Desktop metronome playing at 140 BPM with beat three lit" width="60%">
+  <img src="https://github.com/user-attachments/assets/12b13c66-a1f1-441c-9793-ed9dcee07180" alt="Mobile metronome with a tempo dial, beat and subdivision menus, volume fader and tap tempo" width="29%">
+</p>
+
 ## Run the app locally
 
 Use a browser with Web Audio. Install Bun and Node.js 24+ and run these commands from the repository root.
