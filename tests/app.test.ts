@@ -421,6 +421,7 @@ test('choose a pattern with the keyboard and dismiss the picker without leaving 
   const page = await browser.newPage();
   await openApp(page);
   await page.getByRole('button', { name: /Practice/ }).press('Enter');
+  await page.getByRole('tab', { name: 'Accents' }).press('Enter');
   const trigger = page.getByRole('button', { name: /Pattern/ });
   await trigger.press('Enter');
   await page
