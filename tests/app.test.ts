@@ -60,6 +60,9 @@ test('app shortcuts respect focus, native controls and the shortcut preference',
   const page = await browser.newPage();
   await openApp(page);
   const tempo = page.getByRole('slider', { name: /Tempo/ });
+  await page.keyboard.press('+');
+  expect(await tempo.inputValue()).toBe('121');
+  await page.keyboard.press('-');
   await page.keyboard.press('Shift+ArrowUp');
   await page.keyboard.press('ArrowDown');
   expect(await tempo.inputValue()).toBe('129');
@@ -206,25 +209,72 @@ test('turning the rim and dragging the readout adjust tempo without jumping', as
   await page.close();
 });
 
-test('the instrument fills the phone above the shortcuts and GitHub footer', async () => {
+test('the phone gives Play the full row and hides desktop links', async () => {
   const page = await browser.newPage({
     isMobile: true,
     hasTouch: true,
     viewport: { width: 393, height: 852 },
   });
   await openApp(page);
-  const footer = page.getByRole('contentinfo');
-  const frame = await page.getByRole('main').boundingBox();
-  const bar = await footer.boundingBox();
-  expect(frame).toMatchObject({ x: 0, y: 0, width: 393, height: bar?.y });
-  expect(await footer.evaluate(el => el.getBoundingClientRect().bottom)).toBe(
-    852
-  );
-  expect(await footer.getByRole('link', { name: 'GitHub' }).isVisible()).toBe(
-    true
-  );
-  await footer.getByRole('button', { name: 'Keyboard shortcuts' }).tap();
-  await page.getByRole('dialog').waitFor();
+  expect(await page.getByRole('main').boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    width: 393,
+    height: 852,
+  });
+  expect(await page.getByRole('contentinfo').isVisible()).toBe(false);
+  const play = page.getByRole('button', { name: 'Play' });
+  const rect = (await play.boundingBox())!;
+  expect(rect.width).toBeGreaterThan(340);
+  expect(rect.height).toBeGreaterThanOrEqual(72);
+  await play.tap({ position: { x: 12, y: rect.height - 12 } });
+  const stop = page.getByRole('button', { name: 'Stop' });
+  await stop.waitFor();
+  expect(await stop.boundingBox()).toEqual(rect);
+  await stop.tap();
+  await page.keyboard.press('?');
+  await page
+    .getByRole('dialog', { name: 'Shortcuts' })
+    .waitFor({ timeout: 1500 });
+  await page.close();
+});
+
+test('holding a tempo key repeats until touch release or cancellation', async () => {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 393, height: 852 },
+  });
+  await page.clock.install();
+  await openApp(page);
+  await page.clock.pauseAt(new Date(Date.now() + 3000));
+  const touch = await page.context().newCDPSession(page);
+  const tempo = page.getByRole('slider', { name: /Tempo/ });
+  const plus = page.getByRole('button', { name: 'Increase tempo' });
+  await plus.tap();
+  expect(await tempo.inputValue()).toBe('121');
+  for (const [name, type] of [
+    ['Increase tempo', 'touchEnd'],
+    ['Decrease tempo', 'touchCancel'],
+  ] as const) {
+    const button = page.getByRole('button', { name });
+    const rect = (await button.boundingBox())!;
+    const before = Number(await tempo.inputValue());
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [
+        { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
+      ],
+    });
+    await page.clock.runFor(800);
+    const held = Number(await tempo.inputValue());
+    expect(
+      (held - before) * (name === 'Increase tempo' ? 1 : -1)
+    ).toBeGreaterThan(2);
+    await touch.send('Input.dispatchTouchEvent', { type, touchPoints: [] });
+    await page.clock.runFor(600);
+    expect(Number(await tempo.inputValue())).toBe(held);
+  }
   await page.close();
 });
 

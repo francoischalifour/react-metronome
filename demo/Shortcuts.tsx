@@ -93,6 +93,11 @@ export function Shortcuts({
       if (!event.repeat) tap();
       return;
     }
+    if (event.key === '+' || event.key === '-') {
+      event.preventDefault();
+      adjust(event.key === '+' ? 1 : -1);
+      return;
+    }
     if (target.closest('input, a')) return;
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
@@ -159,7 +164,7 @@ export function Shortcuts({
             <div>
               <dt>Adjust by 1 BPM</dt>
               <dd>
-                <kbd>↑</kbd> <kbd>↓</kbd>
+                <kbd>+</kbd> <kbd>−</kbd> <kbd>↑</kbd> <kbd>↓</kbd>
               </dd>
             </div>
             <div>
@@ -176,7 +181,8 @@ export function Shortcuts({
             </div>
           </dl>
           <p>
-            Hold Shift or Command while clicking − or + to adjust by 10 BPM.
+            Hold − or + to repeat. Add Shift or Command while pressing to adjust
+            by 10 BPM.
           </p>
           <p>
             Space plays or stops, even in Practice. Press Enter to use the

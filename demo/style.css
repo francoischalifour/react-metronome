@@ -227,7 +227,9 @@
     justify-content: space-between;
     margin-block: 20px 26px;
     & button {
-      width: clamp(44px, 12vw, 56px);
+      touch-action: none;
+      -webkit-touch-callout: none;
+      width: clamp(48px, 13vw, 56px);
       aspect-ratio: 1;
       border-radius: 50%;
     }
@@ -1061,13 +1063,14 @@
     box-shadow: var(--depth);
   }
   .actions {
-    grid-template-columns: 1fr minmax(104px, 30%);
+    grid-template-columns: 1fr minmax(104px, 28%);
     font-size: 17px;
     border-top: 1px solid #ccc;
     padding-top: 24px;
     margin-top: 18px;
     & button {
-      height: 64px;
+      height: 72px;
+      font-size: 19px;
     }
     & .tap {
       font-size: 0.875em;
@@ -1172,8 +1175,13 @@
     }
     #root {
       display: grid;
-      grid-template-rows: 1fr auto;
       grid-template-columns: minmax(0, 1fr);
+    }
+    footer:not(:has(dialog[open])) {
+      display: none;
+    }
+    footer > :is(button, a) {
+      display: none;
     }
     main,
     dialog {
@@ -1219,14 +1227,32 @@
       flex: 1;
       margin-block: 10px 14px;
     }
-    .actions button {
-      height: clamp(56px, 8dvh, 72px);
-      gap: 6px;
-    }
     .actions {
-      font-size: 16px;
-      margin-top: clamp(16px, 3dvh, 30px);
-      padding-top: 18px;
+      display: contents;
+      & .tap {
+        align-self: center;
+        width: clamp(128px, 40vw, 180px);
+        height: clamp(44px, 6dvh, 52px);
+        border-radius: 999px;
+        margin-block: 0 clamp(16px, 20dvh - 100px, 92px);
+      }
+      & .accent {
+        order: 2;
+        height: clamp(72px, 12dvh, 108px);
+        margin-top: clamp(16px, 3.5dvh, 32px);
+        font-size: 22px;
+        border-radius: 18px;
+        & svg {
+          width: 20px;
+          height: 20px;
+        }
+      }
+    }
+    .settings {
+      order: 1;
+    }
+    [role='alert'] {
+      order: 3;
     }
   }
   @media (height <= 540px) and (width >= 560px) {
@@ -1273,7 +1299,7 @@
       margin: 0;
     }
     .actions button {
-      height: 48px;
+      height: clamp(56px, 20dvh, 84px);
     }
     [role='alert'] {
       grid-column: span 2;

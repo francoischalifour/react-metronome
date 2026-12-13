@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 const minTempo = 30;
 const maxTempo = 300;
@@ -71,16 +71,53 @@ function TempoButton({
   adjust: (delta: number) => void;
 }) {
   const increase = direction === 1;
+  const [held, setHeld] = useState(0);
+  const repeat = useEffectEvent((delta: number) => adjust(delta));
+
+  function release() {
+    setHeld(0);
+  }
+
+  useEffect(() => {
+    if (!held) return;
+    function tick() {
+      repeat(held);
+      timer = window.setTimeout(tick, 90);
+    }
+    let timer = disabled ? undefined : window.setTimeout(tick, 400);
+    window.addEventListener('blur', release);
+    document.addEventListener('visibilitychange', release);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('blur', release);
+      document.removeEventListener('visibilitychange', release);
+    };
+  }, [held, disabled]);
+
+  function step(event: React.MouseEvent) {
+    return direction * (event.shiftKey || event.metaKey ? 10 : 1);
+  }
+
   return (
     <button
       className="key"
       aria-label={increase ? 'Increase tempo' : 'Decrease tempo'}
       aria-disabled={disabled}
-      title="Hold Shift or Command to adjust by 10 BPM"
+      title="Hold to repeat. Shift or Command adjusts by 10 BPM."
+      onPointerDown={event => {
+        if (disabled || !event.isPrimary || event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        const delta = step(event);
+        adjust(delta);
+        setHeld(delta);
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onLostPointerCapture={release}
+      onContextMenu={event => event.preventDefault()}
       onClick={event => {
-        if (disabled) return;
-        const step = event.shiftKey || event.metaKey ? 10 : 1;
-        adjust(direction * step);
+        // Keyboard and assistive activation have no preceding pointer press.
+        if (!disabled && event.detail === 0) adjust(step(event));
       }}
     >
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
