@@ -3,7 +3,7 @@ import {
   type MetronomeOptions,
   type MetronomeSnapshot,
 } from '@francoischalifour/metronome';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 export type Pattern = MetronomeSnapshot['pattern'];
 
 export function pulse(beat: Pattern[number]) {
@@ -250,11 +250,14 @@ function load(): {
 export function useSessions() {
   const [session, setSession] = useState(load);
   const [stored, setStored] = useState(true);
+  const persisted = useRef(session);
   const change = useCallback((patch: Partial<Settings>) => {
-    setSession(current => ({
-      ...current,
-      settings: { ...current.settings, ...patch },
-    }));
+    setSession(current => {
+      const keys = Object.keys(patch) as (keyof Settings)[];
+      if (keys.every(key => current.settings[key] === patch[key]))
+        return current;
+      return { ...current, settings: { ...current.settings, ...patch } };
+    });
   }, []);
   const setShortcuts = useCallback(
     (shortcuts: boolean) => setSession(current => ({ ...current, shortcuts })),
@@ -281,11 +284,15 @@ export function useSessions() {
     (settings: Settings) => setSession(current => ({ ...current, settings })),
     []
   );
-  useEffect(() => {
-    // Coalesce dial drags, and flush even if the app immediately closes.
+  useLayoutEffect(() => {
+    // An idle tab must never overwrite a newer exercise on pagehide.
+    if (session === persisted.current) return;
     function save() {
+      clearTimeout(timer);
       try {
         localStorage.setItem(key, JSON.stringify(session));
+        persisted.current = session;
+        window.removeEventListener('pagehide', save);
         setStored(true);
       } catch {
         setStored(false);

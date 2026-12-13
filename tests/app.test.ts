@@ -799,3 +799,35 @@ test('edits the second of two identical bars and completes the saved exercise af
   );
   await page.close();
 }, 10000);
+
+test('leaving an idle tab preserves exercises saved in another tab', async () => {
+  const context = await browser.newContext();
+  try {
+    const idle = await context.newPage();
+    const editor = await context.newPage();
+    await idle.clock.install();
+    await openApp(idle);
+    await openApp(editor);
+    await idle.clock.runFor(250);
+    async function openSession(page: Page) {
+      await page.getByRole('button', { name: /Practice/ }).click();
+      await page.getByRole('tab', { name: 'Session' }).click();
+    }
+    await openSession(editor);
+    await editor.getByLabel('Preset name').fill('Evening practice');
+    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await editor.clock.runFor(250);
+    await editor.reload();
+    await openSession(editor);
+    const saved = editor.getByRole('button', { name: /^Evening practice/ });
+    expect(await saved.isVisible()).toBe(true);
+    await idle.goto('about:blank');
+    await openApp(idle);
+    await openSession(idle);
+    expect(
+      await idle.getByRole('button', { name: /^Evening practice/ }).isVisible()
+    ).toBe(true);
+  } finally {
+    await context.close();
+  }
+});
