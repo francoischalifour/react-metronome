@@ -1,9 +1,11 @@
 type Beat = 'accent' | 'regular' | 'silent';
 
-type Practice =
-  | { omitProbability: number }
-  | { playBars: number; silentBars: number }
-  | { everyBars: number; stepBpm: number; targetBpm: number };
+type OptionalGroup<T> = T | { [K in keyof T]?: never };
+
+type Practice = OptionalGroup<{ playBars: number; silentBars: number }> &
+  OptionalGroup<{ everyBars: number; stepBpm: number; targetBpm: number }> & {
+    omitProbability?: number;
+  };
 
 export interface MetronomeOptions {
   /** Beats per minute, from 20 to 400. Defaults to 120. */
@@ -12,14 +14,16 @@ export interface MetronomeOptions {
   beats?: number | readonly Beat[];
   /** Clicks per beat, including the beat itself. Defaults to 1. */
   subdivision?: number | 'swing' | 'shuffle';
-  /** Number of beats in every second bar. */
-  alternateBeats?: number;
+  /** Fraction of each pair before the second click. Use 2/3 for shuffle. */
+  swing?: number;
+  /** Lengths of subsequent bars before returning to the first pattern. */
+  alternateBeats?: number | readonly number[];
   /** A contrasting voice spaced evenly across the bar. */
   crossBeats?: number;
   sound?: 'sine' | 'wood' | 'bell';
   /** Linear gain from 0 to 1. Defaults to 1. */
   volume?: number;
-  /** Alternate audible and silent bars or step towards a target tempo. */
+  /** Combine gaps, tempo steps and random omissions. */
   practice?: Practice;
 }
 
@@ -28,7 +32,7 @@ export interface Rhythm {
   beats: readonly Beat[];
   subdivision: number;
   offbeat: number;
-  alternateBeats?: readonly Beat[];
+  meters?: readonly (readonly Beat[])[];
   crossBeats: number;
   sound: NonNullable<MetronomeOptions['sound']>;
   volume: number;
@@ -61,7 +65,8 @@ function downbeat(length: number): Beat[] {
 export function resolveRhythm({
   bpm = 120,
   beats = 4,
-  subdivision = 1,
+  swing,
+  subdivision = swing === undefined ? 1 : 2,
   alternateBeats,
   crossBeats,
   sound = 'sine',
@@ -73,8 +78,11 @@ export function resolveRhythm({
     subdivision === 'swing' ? 0.6 : subdivision === 'shuffle' ? 2 / 3 : 0.5;
   if (subdivision === 'swing' || subdivision === 'shuffle') subdivision = 2;
   range('subdivision', subdivision, 1, 4);
-  if (alternateBeats !== undefined)
-    range('alternateBeats', alternateBeats, 1, 16);
+  if (swing !== undefined) {
+    range('swing', swing, 0.5, 0.75, false);
+    if (subdivision % 2 && swing !== 0.5)
+      throw new RangeError('Swing requires two or four clicks per beat');
+  }
   if (crossBeats !== undefined) range('crossBeats', crossBeats, 2, 16);
   if (sound !== 'sine' && sound !== 'wood' && sound !== 'bell')
     throw new TypeError('Unknown click sound');
@@ -91,47 +99,68 @@ export function resolveRhythm({
         throw new TypeError('Invalid beat: ' + beat);
     }
   }
+  let meters: Rhythm['meters'];
+  if (alternateBeats !== undefined) {
+    const lengths =
+      typeof alternateBeats === 'number' ? [alternateBeats] : alternateBeats;
+    if (!Array.isArray(lengths) || !lengths.length)
+      throw new RangeError('Expected at least one alternate bar');
+    const patterns = new Map<number, Beat[]>();
+    meters = [
+      beats,
+      ...Array.from(lengths, length => {
+        range('alternateBeats', length, 1, 16);
+        if (!patterns.has(length)) patterns.set(length, downbeat(length));
+        return patterns.get(length)!;
+      }),
+    ];
+  }
   if (practice !== undefined) {
-    if ('omitProbability' in practice)
+    if (
+      !(
+        'playBars' in practice ||
+        'everyBars' in practice ||
+        'omitProbability' in practice
+      )
+    )
+      throw new TypeError('Expected gap, tempo or omission settings');
+    if (practice.omitProbability !== undefined)
       range('omitProbability', practice.omitProbability, 0, 1, false);
-    else if ('playBars' in practice) {
-      range('playBars', practice.playBars, 1, 64);
-      range('silentBars', practice.silentBars, 1, 64);
-    } else {
-      range('everyBars', practice.everyBars, 1, 64);
-      range('stepBpm', practice.stepBpm, 1, 380);
-      range('targetBpm', practice.targetBpm, 20, 400, false);
+    if ('playBars' in practice || 'silentBars' in practice) {
+      range('playBars', practice.playBars!, 1, 64);
+      range('silentBars', practice.silentBars!, 1, 64);
+    }
+    if (
+      'everyBars' in practice ||
+      'stepBpm' in practice ||
+      'targetBpm' in practice
+    ) {
+      range('everyBars', practice.everyBars!, 1, 64);
+      range('stepBpm', practice.stepBpm!, 1, 380);
+      range('targetBpm', practice.targetBpm!, 20, 400, false);
     }
   }
   return {
     bpm,
     beats,
     subdivision,
-    offbeat,
+    offbeat: swing ?? offbeat,
     volume,
     practice,
     sound,
     crossBeats: crossBeats ?? 0,
-    alternateBeats:
-      alternateBeats === undefined ? undefined : downbeat(alternateBeats),
+    meters,
   };
 }
 
 export function samePractice(a?: Practice, b?: Practice) {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  if ('omitProbability' in a)
-    return 'omitProbability' in b && a.omitProbability === b.omitProbability;
-  if ('playBars' in a)
-    return (
-      'playBars' in b &&
-      a.playBars === b.playBars &&
-      a.silentBars === b.silentBars
-    );
   return (
-    'everyBars' in b &&
-    a.everyBars === b.everyBars &&
-    a.stepBpm === b.stepBpm &&
-    a.targetBpm === b.targetBpm
+    a === b ||
+    (a?.playBars === b?.playBars &&
+      a?.silentBars === b?.silentBars &&
+      a?.everyBars === b?.everyBars &&
+      a?.stepBpm === b?.stepBpm &&
+      a?.targetBpm === b?.targetBpm &&
+      a?.omitProbability === b?.omitProbability)
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import {
+  bar,
   durations,
   ratios,
   polyrhythm,
@@ -15,6 +16,13 @@ export function RhythmOptions({
   setDownbeatLight,
 }: ReturnType<typeof useSessions>) {
   const { beats, subdivision, sound, crossBeats, alternateBeats } = settings;
+  const swing =
+    settings.swing ??
+    (subdivision === 'swing' ? 0.6 : subdivision === 'shuffle' ? 2 / 3 : 0.5);
+  const feel =
+    swing === 0.5 ? 'straight' : swing === 2 / 3 ? 'shuffle' : 'swing';
+  const sequence =
+    alternateBeats !== undefined && typeof alternateBeats !== 'number';
   const layers = crossBeats ? crossBeats + ':' + beats.length : 'off';
   return (
     <>
@@ -23,12 +31,17 @@ export function RhythmOptions({
           Feel
           <select
             className="key"
-            value={typeof subdivision === 'number' ? 'straight' : subdivision}
+            value={feel}
             onChange={event => {
               const value = event.target.value;
               change({
-                subdivision:
-                  value === 'swing' || value === 'shuffle' ? value : 2,
+                subdivision: subdivision === 4 ? 4 : 2,
+                swing:
+                  value === 'shuffle'
+                    ? 2 / 3
+                    : value === 'swing'
+                      ? 0.6
+                      : undefined,
               });
             }}
           >
@@ -70,8 +83,15 @@ export function RhythmOptions({
           Alternate bar
           <select
             className="key"
-            value={alternateBeats ?? 0}
+            value={sequence ? 'sequence' : (alternateBeats ?? 0)}
             onChange={event => {
+              if (event.target.value === 'sequence') {
+                change({
+                  alternateBeats: [beats.length],
+                  crossBeats: undefined,
+                });
+                return;
+              }
               const length = Number(event.target.value);
               change(
                 length
@@ -81,6 +101,7 @@ export function RhythmOptions({
             }}
           >
             <option value="0">Off</option>
+            <option value="sequence">Sequence…</option>
             {Array.from({ length: 12 }, (_, i) => (
               <option key={i} value={i + 1}>
                 {i + 1} {i ? 'beats' : 'beat'}
@@ -100,19 +121,47 @@ export function RhythmOptions({
           ))}
         </div>
       )}
-      {typeof subdivision === 'string' && (
-        <p>
-          {subdivision === 'swing'
-            ? 'Swing splits each beat 60/40.'
-            : 'Shuffle uses the first and last triplet positions.'}
-        </p>
+      {feel === 'swing' && (
+        <label className="target">
+          Swing · {Math.round(swing * 100)} / {100 - Math.round(swing * 100)}
+          <input
+            aria-label="Swing percentage"
+            type="range"
+            min="51"
+            max="75"
+            value={Math.round(swing * 100)}
+            onChange={event =>
+              change({
+                subdivision: subdivision === 4 ? 4 : 2,
+                swing: event.target.valueAsNumber / 100,
+              })
+            }
+          />
+        </label>
+      )}
+      {feel === 'shuffle' && (
+        <p>Shuffle divides each pair in an exact 2:1 ratio.</p>
+      )}
+      {sequence && (
+        <MeterSequence
+          key={[beats.length, ...alternateBeats].join()}
+          lengths={[beats.length, ...alternateBeats]}
+          apply={([first, ...rest]) =>
+            change({
+              beats: first === beats.length ? beats : bar(first!),
+              alternateBeats: rest,
+            })
+          }
+        />
       )}
       <p>
         {crossBeats
           ? `Hear ${crossBeats} evenly spaced high clicks against ${beats.length} beats. Both parts meet on beat one.`
-          : alternateBeats
-            ? `Alternate bars of ${beats.length} and ${alternateBeats} beats at the same pulse.`
-            : 'Choose a second pulse across the bar or change the length of every other bar.'}
+          : sequence
+            ? 'Enter at least two bar lengths from 1 to 12, separated by spaces.'
+            : alternateBeats
+              ? `Alternate bars of ${beats.length} and ${alternateBeats} beats at the same pulse.`
+              : 'Choose a second pulse across the bar or change the length of every other bar.'}
       </p>
       <label className="toggle">
         Downbeat light
@@ -125,6 +174,49 @@ export function RhythmOptions({
         />
       </label>
     </>
+  );
+}
+
+function MeterSequence({
+  lengths,
+  apply,
+}: {
+  lengths: number[];
+  apply: (values: number[]) => void;
+}) {
+  const [text, setText] = useState(lengths.join(' '));
+  const values = text.trim().split(/[,\s]+/);
+  const valid =
+    values.length >= 2 &&
+    values.every(value => /^(?:[1-9]|1[0-2])$/.test(value));
+  return (
+    <form
+      className="save"
+      onSubmit={event => {
+        event.preventDefault();
+        if (valid) apply(values.map(Number));
+      }}
+    >
+      <label>
+        Meter sequence
+        <input
+          type="text"
+          value={text}
+          onChange={event => setText(event.target.value)}
+          aria-invalid={!valid}
+          aria-describedby="meter-hint"
+        />
+        <span className="sr-only" id="meter-hint">
+          Two or more bar lengths from 1 to 12, separated by spaces
+        </span>
+      </label>
+      <button
+        className="key accent"
+        disabled={!valid || values.join(' ') === lengths.join(' ')}
+      >
+        Apply
+      </button>
+    </form>
   );
 }
 

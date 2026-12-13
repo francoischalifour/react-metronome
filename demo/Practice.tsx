@@ -62,7 +62,12 @@ export const Practice = memo(function Practice(
   const { settings, change } = session;
   const { beats, subdivision, bpm, practice: training } = settings;
   function onTraining(practice: typeof training) {
-    change({ practice });
+    change({
+      practice:
+        practice?.playBars || practice?.stepBpm || practice?.omitProbability
+          ? practice
+          : undefined,
+    });
   }
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -72,19 +77,60 @@ export const Practice = memo(function Practice(
       p.beats.length === beats.length &&
       p.beats.every((beat, i) => beat === beats[i])
   );
-  const gap = training && 'playBars' in training ? training : undefined;
-  const ramp = training && 'stepBpm' in training ? training : undefined;
-  const random =
-    training && 'omitProbability' in training ? training : undefined;
-  const { crossBeats, alternateBeats } = settings;
-  const mode = random ? 'Random' : gap ? 'Gaps' : ramp ? 'Tempo' : 'Steady';
+  const gap = training?.playBars ? training : undefined;
+  const ramp = training?.stepBpm ? training : undefined;
+  const random = training?.omitProbability;
+  const { crossBeats, alternateBeats, swing } = settings;
+  const modes = [
+    {
+      name: 'Gaps',
+      active: gap,
+      toggle: () => {
+        if (!gap)
+          return onTraining({ ...training, playBars: 2, silentBars: 1 });
+        const { playBars: _play, silentBars: _silent, ...rest } = gap;
+        onTraining(rest);
+      },
+    },
+    {
+      name: 'Tempo',
+      active: ramp,
+      toggle: () => {
+        if (!ramp)
+          return onTraining({
+            ...training,
+            everyBars: 4,
+            stepBpm: 5,
+            targetBpm: bpm === 300 ? 270 : Math.min(300, bpm + 30),
+          });
+        const {
+          stepBpm: _step,
+          everyBars: _every,
+          targetBpm: _target,
+          ...rest
+        } = ramp;
+        onTraining(rest);
+      },
+    },
+    {
+      name: 'Random',
+      active: random,
+      toggle: () =>
+        onTraining({ ...training, omitProbability: random ? undefined : 0.25 }),
+    },
+  ];
   function summary() {
-    if (training) return mode;
+    const active = modes.filter(mode => mode.active);
+    if (active.length > 1) return active.length + ' modes';
+    if (active[0]) return active[0].name;
     if (crossBeats) return crossBeats + ':' + beats.length;
-    if (alternateBeats) return beats.length + ' + ' + alternateBeats;
-    if (subdivision === 'swing') return 'Swing';
-    if (subdivision === 'shuffle') return 'Shuffle';
-    return mode;
+    if (alternateBeats)
+      return typeof alternateBeats === 'number'
+        ? beats.length + ' + ' + alternateBeats
+        : alternateBeats.length + 1 + ' bars';
+    if (subdivision === 'shuffle' || swing === 2 / 3) return 'Shuffle';
+    if (subdivision === 'swing' || (swing && swing > 0.5)) return 'Swing';
+    return 'Steady';
   }
   return (
     <div className="practice">
@@ -193,31 +239,13 @@ export const Practice = memo(function Practice(
             <fieldset>
               <legend>Training</legend>
               <div className="modes">
-                {['Steady', 'Gaps', 'Tempo', 'Random'].map(name => (
+                {modes.map(({ name, active, toggle }) => (
                   <label key={name}>
                     <input
                       className="sr-only"
-                      type="radio"
-                      name="training"
-                      checked={mode === name}
-                      onChange={() =>
-                        onTraining(
-                          name === 'Random'
-                            ? { omitProbability: 0.25 }
-                            : name === 'Gaps'
-                              ? { playBars: 2, silentBars: 1 }
-                              : name === 'Tempo'
-                                ? {
-                                    everyBars: 4,
-                                    stepBpm: 5,
-                                    targetBpm:
-                                      bpm === 300
-                                        ? 270
-                                        : Math.min(300, bpm + 30),
-                                  }
-                                : undefined
-                        )
-                      }
+                      type="checkbox"
+                      checked={!!active}
+                      onChange={toggle}
                     />
                     {name}
                   </label>
@@ -226,16 +254,17 @@ export const Practice = memo(function Practice(
             </fieldset>
             {random && (
               <label className="target">
-                Skip clicks · {Math.round(random.omitProbability * 100)}%
+                Skip clicks · {Math.round(random * 100)}%
                 <input
                   type="range"
                   min="5"
                   max="95"
                   step="5"
                   aria-label="Skip clicks"
-                  value={Math.round(random.omitProbability * 100)}
+                  value={Math.round(random * 100)}
                   onChange={event =>
                     onTraining({
+                      ...training,
                       omitProbability: event.target.valueAsNumber / 100,
                     })
                   }
@@ -258,10 +287,7 @@ export const Practice = memo(function Practice(
                     onChange={silentBars => onTraining({ ...gap, silentBars })}
                   />
                 </div>
-                <p>
-                  Keep time through the silence. Land with the click when it
-                  returns.
-                </p>
+                {!ramp && <p>Keep time until the click returns.</p>}
               </>
             )}
             {ramp && (
@@ -294,7 +320,9 @@ export const Practice = memo(function Practice(
                   />
                 </label>
                 <p>
-                  Start at {bpm} BPM and step toward the target. Stop to reset.
+                  {gap
+                    ? 'Silent bars count toward each tempo step.'
+                    : 'Stop to reset the tempo to ' + bpm + ' BPM.'}
                 </p>
               </>
             )}

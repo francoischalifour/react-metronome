@@ -17,64 +17,64 @@ interface Section {
   rhythm: Rhythm;
   isGap: boolean;
   source?: AudioBufferSourceNode;
-  elapsedBars?: number;
+  gapStart: number;
+  rampStart: number;
 }
 
 function barDuration({ beats, bpm }: Rhythm) {
   return (beats.length * 60) / bpm;
 }
 
-function swapMeters(rhythm: Rhythm): Rhythm {
-  return rhythm.alternateBeats
-    ? { ...rhythm, beats: rhythm.alternateBeats, alternateBeats: rhythm.beats }
-    : rhythm;
+function atBar(rhythm: Rhythm, bar: number): Rhythm {
+  const { meters } = rhythm;
+  if (!meters) return rhythm;
+  const beats = meters[(bar - 1) % meters.length]!;
+  return beats === rhythm.beats ? rhythm : { ...rhythm, beats };
 }
 
-// Keep steady bars looping. Only schedule individual bars when their
-// length or a fresh set of omitted clicks can change at each downbeat.
+// Gaps and tempo steps count bars independently, including silent bars.
+// Loop the buffer until the earliest boundary and apply all changes there.
 function following(section: Section): Section | undefined {
-  const { rhythm, isGap, bar, origin, elapsedBars = 0 } = section;
+  const { rhythm, isGap, bar, origin, gapStart, rampStart } = section;
   const { practice, bpm } = rhythm;
-  const perBar =
-    rhythm.alternateBeats ||
-    (practice && 'omitProbability' in practice && practice.omitProbability > 0);
-  let remaining = Infinity;
-  let nextBpm = bpm;
-  let gap = isGap;
-  if (practice && 'playBars' in practice) {
-    remaining = (isGap ? practice.silentBars : practice.playBars) - elapsedBars;
-    gap = !isGap;
-  } else if (practice && 'stepBpm' in practice && bpm !== practice.targetBpm) {
-    const { everyBars, targetBpm, stepBpm } = practice;
-    remaining = everyBars - elapsedBars;
-    nextBpm =
-      bpm < targetBpm
-        ? Math.min(targetBpm, bpm + stepBpm)
-        : Math.max(targetBpm, bpm - stepBpm);
-  }
-  const bars = perBar ? 1 : remaining;
+  const gapIn = practice?.playBars
+    ? (isGap ? practice.playBars + practice.silentBars : practice.playBars) -
+      ((bar - gapStart) % (practice.playBars + practice.silentBars))
+    : Infinity;
+  const stepIn =
+    practice?.everyBars && bpm !== practice.targetBpm
+      ? practice.everyBars - ((bar - rampStart) % practice.everyBars)
+      : Infinity;
+  const perBar = rhythm.meters || (!isGap && practice?.omitProbability);
+  const bars = perBar ? 1 : Math.min(gapIn, stepIn);
   if (!Number.isFinite(bars)) return;
-  const transition = bars === remaining;
-  const next = swapMeters(rhythm);
+  let next = atBar(rhythm, bar + bars);
+  if (bars === stepIn && practice?.stepBpm) {
+    const { targetBpm, stepBpm } = practice;
+    next = {
+      ...next,
+      bpm:
+        bpm < targetBpm
+          ? Math.min(targetBpm, bpm + stepBpm)
+          : Math.max(targetBpm, bpm - stepBpm),
+    };
+  }
   return {
     origin: origin + bars * barDuration(rhythm),
     bar: bar + bars,
-    rhythm: transition && bpm !== nextBpm ? { ...next, bpm: nextBpm } : next,
-    elapsedBars: transition ? 0 : elapsedBars + bars,
-    isGap: transition ? gap : isGap,
+    rhythm: next,
+    gapStart,
+    rampStart,
+    isGap: bars === gapIn ? !isGap : isGap,
   };
 }
 
-function beatAt(index: number, rhythm: Rhythm) {
-  return rhythm.subdivision === 2 && index % 2
-    ? Math.floor(index / 2) + rhythm.offbeat
-    : index / rhythm.subdivision;
+function beatAt(index: number, { subdivision, offbeat }: Rhythm) {
+  return (index + (index % 2 ? 2 * offbeat - 1 : 0)) / subdivision;
 }
 function indexAt(phase: number, rhythm: Rhythm) {
-  const beat = Math.floor(phase);
-  return rhythm.subdivision === 2
-    ? 2 * beat + Number(phase - beat >= rhythm.offbeat)
-    : Math.floor(phase * rhythm.subdivision);
+  const index = Math.floor(phase * rhythm.subdivision);
+  return index % 2 && phase < beatAt(index, rhythm) ? index - 1 : index;
 }
 
 // Resume at the first event on either voice without replaying a click tail.
@@ -87,8 +87,13 @@ function nextBeat(phase: number, rhythm: Rhythm) {
 
 const clickDuration = 0.03;
 
-function click(sampleRate: number, hz: number, sound: Rhythm['sound']) {
-  const samples = new Float32Array(Math.floor(sampleRate * clickDuration));
+function click(
+  sampleRate: number,
+  hz: number,
+  sound: Rhythm['sound'],
+  duration = clickDuration
+) {
+  const samples = new Float32Array(Math.floor(sampleRate * duration));
   for (let i = 0; i < samples.length; i++) {
     const t = i / sampleRate;
     const angle = 2 * Math.PI * hz * t;
@@ -117,18 +122,31 @@ export function play(
   const rate = context.sampleRate;
   let voice: Rhythm['sound'] | undefined;
   let regular: Float32Array, accent: Float32Array, offbeat: Float32Array;
+  let offbeatDuration = 0;
   let cross: Float32Array | undefined;
 
   function createBar(rhythm: Rhythm) {
     const { beats, subdivision, practice, sound, crossBeats } = rhythm;
     if (sound !== voice) {
-      voice = sound;
       regular = click(rate, 440, sound);
       accent = click(rate, 880, sound);
-      offbeat = regular.map(sample => sample * 0.5);
     }
-    const omit =
-      practice && 'omitProbability' in practice ? practice.omitProbability : 0;
+    // Leave room for the next attack even at the shortest swung interval.
+    const interval = (120 * (1 - rhythm.offbeat)) / (rhythm.bpm * subdivision);
+    const duration =
+      rhythm.offbeat === 0.5
+        ? clickDuration
+        : Math.min(clickDuration, interval * 0.75);
+    if (sound !== voice || duration !== offbeatDuration) {
+      voice = sound;
+      offbeatDuration = duration;
+      const samples =
+        duration === clickDuration
+          ? regular
+          : click(rate, 440, sound, duration);
+      offbeat = samples.map(sample => sample * 0.5);
+    }
+    const omit = practice?.omitProbability;
     const buffer = context.createBuffer(
       1,
       Math.round(barDuration(rhythm) * rate),
@@ -138,7 +156,7 @@ export function play(
     function mix(at: number, samples: Float32Array, gain: number) {
       if (omit && Math.random() < omit) return;
       const frame = Math.round(at * channel.length);
-      if (gain === 1) {
+      if (gain === 1 && frame + samples.length <= channel.length) {
         channel.set(samples, frame);
         return;
       }
@@ -170,10 +188,7 @@ export function play(
   function start(section: Section, offset = 0) {
     if (section.isGap) return;
     const { rhythm, origin } = section;
-    if (
-      cachedRhythm !== rhythm ||
-      (rhythm.practice && 'omitProbability' in rhythm.practice)
-    ) {
+    if (cachedRhythm !== rhythm || rhythm.practice?.omitProbability) {
       buffer = createBar(rhythm);
       cachedRhythm = rhythm;
     }
@@ -195,6 +210,8 @@ export function play(
   let current: Section = {
     origin: context.currentTime,
     bar: 1,
+    gapStart: 1,
+    rampStart: 1,
     rhythm: initial,
     isGap: false,
   };
@@ -223,7 +240,11 @@ export function play(
       let offset = 0;
       if (next.origin < now) {
         const { practice } = next.rhythm;
-        if (!next.rhythm.alternateBeats && practice && 'playBars' in practice) {
+        if (
+          !next.rhythm.meters &&
+          practice?.playBars &&
+          (!practice.everyBars || next.rhythm.bpm === practice.targetBpm)
+        ) {
           const bars = practice.playBars + practice.silentBars;
           const cycle = bars * barDuration(next.rhythm);
           const skipped = Math.floor((now - next.origin) / cycle);
@@ -299,7 +320,10 @@ export function play(
       const sameMode = samePractice(prev.practice, next.practice);
       if (
         samePattern &&
-        next.alternateBeats?.length === prev.alternateBeats?.length &&
+        next.meters?.length === prev.meters?.length &&
+        !next.meters?.some(
+          (beats, i) => beats.length !== prev.meters?.[i]?.length
+        ) &&
         next.sound === prev.sound &&
         next.crossBeats === prev.crossBeats &&
         next.offbeat === prev.offbeat &&
@@ -319,24 +343,19 @@ export function play(
       // Preserve progress through a training section on live edits.
       const completed = Math.floor(elapsed / rhythm.beats.length);
       const phase = elapsed - completed * rhythm.beats.length;
-      const continuingRamp =
-        prev.practice &&
-        'stepBpm' in prev.practice &&
-        next.practice &&
-        'stepBpm' in next.practice;
-      const preserveBars =
-        sameMode ||
-        (prev.practice &&
-          'everyBars' in prev.practice &&
-          next.practice &&
-          'everyBars' in next.practice &&
-          prev.practice.everyBars === next.practice.everyBars &&
-          rhythm.bpm !== prev.practice.targetBpm);
+      const continuingRamp = prev.practice?.stepBpm && next.practice?.stepBpm;
+      const sameGap =
+        prev.practice?.playBars === next.practice?.playBars &&
+        prev.practice?.silentBars === next.practice?.silentBars;
+      const sameRamp =
+        continuingRamp &&
+        prev.practice?.everyBars === next.practice?.everyBars &&
+        rhythm.bpm !== prev.practice?.targetBpm;
       const bpm =
         next.bpm === prev.bpm && (sameMode || continuingRamp)
           ? rhythm.bpm
           : next.bpm;
-      if ((bar + completed) % 2 === 0) next = swapMeters(next);
+      next = atBar(next, bar + completed);
       const resizing = next.beats.length !== rhythm.beats.length;
       const active = {
         ...next,
@@ -349,8 +368,9 @@ export function play(
         origin: now - (phase * 60) / bpm,
         bar: bar + completed,
         rhythm: active,
-        isGap: sameMode && isGap,
-        elapsedBars: preserveBars ? (current.elapsedBars ?? 0) + completed : 0,
+        isGap: sameGap && isGap,
+        gapStart: sameGap ? current.gapStart : bar + completed,
+        rampStart: sameRamp ? current.rampStart : bar + completed,
       };
       const since = elapsed - beatAt(indexAt(elapsed, rhythm), rhythm);
       const tail = Math.max(0, clickDuration - (since * 60) / rhythm.bpm);
@@ -373,12 +393,10 @@ export function play(
         enqueue({
           origin: boundary,
           bar: nextBar,
-          rhythm: { ...swapMeters(next), bpm: section.rhythm.bpm },
+          rhythm: { ...atBar(next, nextBar), bpm: section.rhythm.bpm },
           isGap: section.isGap,
-          elapsedBars:
-            section === replacement
-              ? (replacement.elapsedBars ?? 0) + 1
-              : section.elapsedBars,
+          gapStart: replacement.gapStart,
+          rampStart: replacement.rampStart,
         });
       }
       last = -1;

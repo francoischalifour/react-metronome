@@ -36,15 +36,21 @@ Changing the number of beats takes effect on the next downbeat. The current bar 
 
 ### alternateBeats
 
-> `number` | optional
+> `number | readonly number[]` | optional
 
-Set the length of even-numbered bars to an integer from `1` to `16`. These bars accent beat one. Odd-numbered bars use `beats`. The duration of one beat stays the same.
+Set the lengths of the bars after the first, then repeat. Each length is an integer from `1` to `16`. For a repeating 4, 4, 3, 5 exercise, use `{ beats: 4, alternateBeats: [4, 3, 5] }`. A single number sets the length of every second bar. Only the first bar uses your beat pattern. Each subsequent bar accents beat one. The pulse stays constant.
 
 ### subdivision
 
 > `number | 'swing' | 'shuffle'` | defaults to `1`
 
 Integers from `1` to `4` divide each beat evenly. Both swing and shuffle play two clicks per beat. Swing places the second click 60% through the beat. Shuffle puts it two thirds through, on the last triplet subdivision.
+
+### swing
+
+> `number` | optional
+
+Set the fraction of each pair before the second click, from `0.5` (straight) to `0.75`. Use `0.6` for 60/40 or `2 / 3` for an exact shuffle. Set `subdivision` to `2` (the default with swing) or `4` to swing eighths or sixteenths respectively when the beat is a quarter note. An explicit `swing` overrides the named subdivision presets.
 
 ### crossBeats
 
@@ -60,7 +66,9 @@ Choose a pure tone, a short wooden tick or a ringing bell for the main voice.
 
 ### practice
 
-> `{ playBars: number, silentBars: number } | { everyBars: number, stepBpm: number, targetBpm: number } | { omitProbability: number }` | optional
+> Object | optional
+
+Combine any of these groups in one object. Include every field in each group you use. For four bars on and two off, increasing by 5 BPM each cycle until 140, use `{ playBars: 4, silentBars: 2, everyBars: 6, stepBpm: 5, targetBpm: 140 }`. Silent bars count toward tempo changes.
 
 - **Random omissions** skip each click independently with probability `omitProbability` from `0` to `1`. The beat and subdivision counters keep moving.
 - **Gaps** repeat `playBars` bars with the click and `silentBars` bars without it. The pulse continues through the silence.

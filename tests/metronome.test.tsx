@@ -24,6 +24,18 @@ test('renders on the server without audio and validates settings', () => {
     { practice: { playBars: 1, silentBars: 0 } },
     { practice: { everyBars: 2, stepBpm: 0, targetBpm: 120 } },
     { subdivision: 5 },
+    { subdivision: 3, swing: 0.6 },
+    { swing: 0.76 },
+    { alternateBeats: [4, 0, 3] },
+    {
+      practice: {
+        playBars: 4,
+        silentBars: 2,
+        stepBpm: 5,
+        everyBars: 0,
+        targetBpm: 140,
+      },
+    },
     { volume: 1.1 },
   ]) {
     expect(() => renderToString(<Server {...options} />)).toThrow(RangeError);
@@ -551,6 +563,54 @@ test('keeps the gap on schedule when the next bar gets shorter', async () => {
 
 test.each([
   {
+    name: 'the fastest swung sixteenths at a bar boundary',
+    options: { bpm: 400, beats: 1, subdivision: 4, swing: 0.75 },
+    seconds: 0.18,
+    times: [0, 0.05625, 0.075, 0.13125, 0.15],
+  },
+  {
+    name: 'swing sixteenths',
+    options: { subdivision: 4, swing: 0.62 },
+    seconds: 1,
+    times: [0, 0.155, 0.25, 0.405, 0.5, 0.655, 0.75, 0.905],
+  },
+  {
+    name: 'exact shuffle pairs',
+    options: { subdivision: 4, swing: 2 / 3 },
+    seconds: 0.5,
+    times: [0, 1 / 6, 1 / 4, 5 / 12],
+  },
+  {
+    name: 'a tempo step as the click returns after two silent bars',
+    options: {
+      beats: 1,
+      practice: {
+        playBars: 4,
+        silentBars: 2,
+        everyBars: 6,
+        stepBpm: 5,
+        targetBpm: 140,
+      },
+    },
+    seconds: 3.9,
+    times: [0, 0.5, 1, 1.5, 3, 3.48],
+  },
+  {
+    name: 'a tempo step inside a gap',
+    options: {
+      beats: 1,
+      practice: {
+        playBars: 1,
+        silentBars: 2,
+        everyBars: 2,
+        stepBpm: 30,
+        targetBpm: 150,
+      },
+    },
+    seconds: 3,
+    times: [0, 1.4, 2.6],
+  },
+  {
     name: 'swing eighths',
     options: { subdivision: 'swing' },
     seconds: 1,
@@ -594,6 +654,20 @@ test.each([
     expect(time).toBeCloseTo(times[i]!, 3);
     expect(peak).toBeLessThanOrEqual(1);
   });
+  await page.close();
+});
+
+test('repeats 4, 4, 3, 5 without changing the pulse', async () => {
+  const page = await offlinePage(3.35);
+  await page.evaluate(() =>
+    window.app.render({ bpm: 300, beats: 4, alternateBeats: [4, 3, 5] })
+  );
+  const clicks = await listen(page);
+  expect(clicks).toHaveLength(17);
+  clicks.forEach(({ time }, i) => expect(time).toBeCloseTo(i / 5, 3));
+  expect(
+    clicks.filter(c => c.hz > 660).map(c => Math.round(c.time * 5))
+  ).toEqual([0, 4, 8, 11, 16]);
   await page.close();
 });
 

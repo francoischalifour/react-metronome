@@ -26,7 +26,8 @@ export interface Settings {
   volume: number;
   practice?: MetronomeOptions['practice'];
   sound: NonNullable<MetronomeOptions['sound']>;
-  alternateBeats?: number;
+  alternateBeats?: MetronomeOptions['alternateBeats'];
+  swing?: number;
   crossBeats?: number;
   minutes: number;
 }
@@ -98,6 +99,7 @@ export function patternSettings({
     subdivision,
     crossBeats: undefined,
     alternateBeats: undefined,
+    swing: undefined,
   };
 }
 export function polyrhythm(value: string): Partial<Settings> {
@@ -108,6 +110,7 @@ export function polyrhythm(value: string): Partial<Settings> {
     subdivision: 1,
     crossBeats: Number(cross),
     alternateBeats: undefined,
+    swing: undefined,
   };
 }
 

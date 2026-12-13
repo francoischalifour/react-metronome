@@ -19,6 +19,7 @@ function App() {
     bpm,
     beats,
     subdivision,
+    swing,
     volume,
     practice,
     alternateBeats,
@@ -43,13 +44,19 @@ function App() {
     bpm,
     beats,
     subdivision,
+    swing,
     volume: volume / 100,
     alternateBeats,
     crossBeats,
     sound,
     practice,
   });
-  const alternate = !!alternateBeats && barNumber > 0 && barNumber % 2 === 0;
+  const lengths =
+    typeof alternateBeats === 'number' ? [alternateBeats] : alternateBeats;
+  const alternate =
+    lengths && barNumber > 0
+      ? lengths[((barNumber - 1) % (lengths.length + 1)) - 1]
+      : undefined;
   const tempo = practice && 'stepBpm' in practice ? playingBpm : bpm;
   const active = status === 'playing' || status === 'starting';
   function toggle() {
@@ -108,10 +115,8 @@ function App() {
         <h1 className="sr-only">React Metronome</h1>
         <Display
           beats={playingBeats}
-          pending={
-            (alternate ? alternateBeats : beats.length) !== playingBeats.length
-          }
-          alternate={alternate}
+          pending={(alternate ?? beats.length) !== playingBeats.length}
+          alternate={alternate !== undefined}
           clock={
             <Timer
               elapsedRef={elapsedRef}
@@ -149,7 +154,12 @@ function App() {
           <RhythmSelect
             setting="subdivision"
             value={typeof subdivision === 'number' ? subdivision : 2}
-            onChange={value => change({ subdivision: value })}
+            onChange={value =>
+              change({
+                subdivision: value,
+                swing: value % 2 ? undefined : swing,
+              })
+            }
           />
           <Practice {...session} />
           <label className="volume">
