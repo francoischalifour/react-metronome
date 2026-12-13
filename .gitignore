@@ -3,6 +3,7 @@
 
 # releases
 /dist
+/app-dist
 
 # misc
 .DS_Store

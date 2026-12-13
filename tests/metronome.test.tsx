@@ -1,4 +1,7 @@
 import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -587,4 +590,60 @@ test('touch playback and settings survive rotation on a small phone', async () =
   await stop.tap();
   await page.getByRole('button', { name: 'Play' }).waitFor();
   await page.close();
+});
+
+test('the production app is installable and plays offline', async () => {
+  execFileSync('bun', ['run', 'build:app'], { stdio: 'pipe' });
+  const types = new Map([
+    ['html', 'text/html'],
+    ['webmanifest', 'application/manifest+json'],
+    ['css', 'text/css'],
+    ['js', 'text/javascript'],
+    ['png', 'image/png'],
+    ['svg', 'image/svg+xml'],
+  ]);
+  const server = createServer(async ({ url }, response) => {
+    const path = url === '/' ? '/index.html' : url;
+    if (!path || !/^\/(?:icons\/)?[\w-]+\.\w+$/.test(path)) {
+      response.writeHead(404).end();
+      return;
+    }
+    try {
+      const file = await readFile('app-dist' + path);
+      const extension = path.slice(path.lastIndexOf('.') + 1);
+      response.setHeader(
+        'content-type',
+        types.get(extension) ?? 'application/octet-stream'
+      );
+      response.end(file);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  const page = await browser.newPage({ isMobile: true, hasTouch: true });
+  try {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string')
+      throw new Error('Missing port');
+    const client = await page.context().newCDPSession(page);
+    await client.send('Page.enable');
+    await page.goto(`http://127.0.0.1:${address.port}/`);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    const { installabilityErrors } = await client.send(
+      'Page.getInstallabilityErrors'
+    );
+    expect(installabilityErrors).toEqual([]);
+    await page.context().setOffline(true);
+    expect((await page.reload())?.fromServiceWorker()).toBe(true);
+    await page.getByRole('button', { name: 'Play' }).tap();
+    await page.getByText('Beat 2 / 4', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Stop' }).tap();
+  } finally {
+    await page.close();
+    server.close();
+  }
 });

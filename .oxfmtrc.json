@@ -6,6 +6,7 @@
   "printWidth": 80,
   "ignorePatterns": [
     "dist/**",
+    "app-dist/**",
     "bun.lock",
     "node_modules/**",
     "CHANGELOG.md",

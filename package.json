@@ -38,6 +38,7 @@
   "types": "./dist/index.d.mts",
   "scripts": {
     "build": "tsdown",
+    "build:app": "bun demo/build.ts",
     "dev": "bun demo/index.html",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --type-aware src demo tests",

@@ -161,3 +161,15 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>
 );
+
+if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
+  window.addEventListener(
+    'load',
+    () => {
+      navigator.serviceWorker.register('/sw.js').catch(error => {
+        console.warn('Offline playback unavailable', error);
+      });
+    },
+    { once: true }
+  );
+}

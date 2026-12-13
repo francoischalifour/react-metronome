@@ -14,6 +14,14 @@ Start the development server and open the URL Bun prints.
 bun run dev
 ```
 
+## Build the installable app
+
+```sh
+bun run build:app
+```
+
+Serve `app-dist/` at the root of an HTTPS origin or on localhost. The production build caches the app after the first online visit. Close all open windows of the app to activate a downloaded update. The development server skips offline caching.
+
 ## Check your changes
 
 Install Chromium once for the Web Audio tests.
