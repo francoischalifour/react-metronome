@@ -3,17 +3,12 @@ import { createRoot } from 'react-dom/client';
 
 import { useMetronome } from '../src/index';
 import { Display } from './Display';
+import { RhythmSelect } from './RhythmSelect';
 import { Shortcuts } from './Shortcuts';
 
 const minTempo = 30;
 const maxTempo = 300;
 const degreesPerBpm = 270 / (maxTempo - minTempo);
-const subdivisions = [
-  'Quarter notes',
-  'Eighth notes',
-  'Triplets',
-  'Sixteenth notes',
-];
 
 function clampTempo(value: number) {
   return Math.min(maxTempo, Math.max(minTempo, value));
@@ -107,31 +102,12 @@ function App() {
           </button>
         </section>
         <div className="settings">
-          <label className="menu">
-            Beats per bar
-            <select
-              className="beats"
-              value={beats}
-              onChange={e => setBeats(Number(e.target.value))}
-            >
-              {Array.from({ length: 12 }, (_, i) => (
-                <option key={i}>{i + 1}</option>
-              ))}
-            </select>
-          </label>
-          <label className="menu subdivision">
-            Subdivision
-            <select
-              value={division}
-              onChange={e => setDivision(Number(e.target.value))}
-            >
-              {subdivisions.map((name, i) => (
-                <option key={name} value={i + 1}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <RhythmSelect setting="beats" value={beats} onChange={setBeats} />
+          <RhythmSelect
+            setting="subdivision"
+            value={division}
+            onChange={setDivision}
+          />
           <button
             className="accent"
             role="switch"

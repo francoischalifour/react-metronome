@@ -3,6 +3,8 @@
 }
 body {
   --ink: #191919;
+  --light-key: linear-gradient(165deg, #fff, #eee);
+  --dark-key: linear-gradient(#323232, #191919);
   --mono: ui-monospace, Menlo, Consolas, monospace;
   --gap: clamp(12px, 3vw, 20px);
   margin: 0;
@@ -102,7 +104,7 @@ select {
   border-radius: 12px;
   --lip: #c6c6c6;
   --shine: white;
-  background: linear-gradient(165deg, #fff, #eee);
+  background: var(--light-key);
   box-shadow:
     inset 0 2px 2px var(--shine),
     inset 0 -1px 2px #0001,
@@ -324,10 +326,11 @@ section button {
 .menu::after {
   content: '';
   position: absolute;
-  bottom: 22px;
+  bottom: 21px;
   right: 16px;
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
+  color: #555;
   border: solid;
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
@@ -339,12 +342,42 @@ select {
   width: 100%;
   height: 48px;
   margin-top: 8px;
-  padding-inline: 14px 32px;
+  padding-inline: var(--icon-space, 14px) 30px;
   font:
     500 16px -apple-system,
     BlinkMacSystemFont,
     'Helvetica Neue',
     sans-serif;
+}
+
+.beat-count,
+.subdivision::before {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  height: 28px;
+  z-index: 1;
+  pointer-events: none;
+}
+.beat-count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 35px;
+}
+.beat-count i {
+  width: 4px;
+  height: 10px;
+  background: currentColor;
+  border-radius: 0.5px;
+}
+.beat-count i:first-child {
+  height: 18px;
+}
+.beats select {
+  --icon-space: 52px;
+  font-variant-numeric: tabular-nums;
 }
 
 @supports (mask: none) and selector(:has(*)) {
@@ -374,25 +407,25 @@ select {
     mask: var(--notation) center / contain no-repeat;
     pointer-events: none;
   }
-  .subdivision::before {
-    position: absolute;
-    z-index: 1;
-    bottom: 10px;
-    left: 14px;
-  }
   .subdivision select {
-    padding-left: 58px;
+    --icon-space: 52px;
   }
+}
 
-  @container (width < 450px) {
-    .subdivision::before {
-      inset: -6px 0 auto auto;
-      width: 30px;
-      height: 24px;
-    }
-    .subdivision select {
-      padding-left: 10px;
-    }
+@container (width < 435px) {
+  .beat-count {
+    display: none;
+  }
+  .subdivision::before {
+    inset: -6px 0 auto auto;
+    width: 26px;
+    height: 21px;
+  }
+  .menu select {
+    padding-inline: 10px 24px;
+  }
+  .menu::after {
+    right: 11px;
   }
 }
 
@@ -413,38 +446,57 @@ select {
     .menu:has(select:open)::after {
       transform: translateY(3px) rotate(225deg);
     }
+    select:open {
+      background: #e4e4e4;
+      box-shadow:
+        inset 0 2px 4px #0002,
+        0 1px white;
+    }
     select::picker(select) {
-      min-width: max(anchor-size(width), 208px);
+      min-width: max(anchor-size(width), 210px);
       position-try-order: normal;
       margin-block: 8px;
-      padding: 5px;
-      border: 1px solid #939393;
-      border-radius: 12px;
-      background: #fafafa;
+      padding: 8px;
+      border: 0;
+      border-radius: 16px;
+      background: linear-gradient(#f6f6f6, #e6e6e6);
       box-shadow:
-        0 2px 3px #0001,
-        0 10px 24px #0002;
+        inset 0 1px white,
+        0 0 0 1px #0002,
+        0 3px 5px #0002,
+        0 14px 32px -6px #0004;
       color: var(--ink);
       font: inherit;
+    }
+    select:open::picker(select) {
+      display: grid;
+      gap: 6px;
     }
     option {
       display: flex;
       align-items: center;
+      gap: 8px;
       min-height: 44px;
-      border-radius: 7px;
+      border-radius: 9px;
       padding-inline: 10px;
       cursor: pointer;
+      background: var(--light-key);
+      box-shadow:
+        inset 0 1px white,
+        0 1px 2px #0003;
     }
     option::checkmark {
       order: 1;
       margin-left: auto;
     }
-    option:hover,
-    option:focus-visible {
-      background: #e4e4e4;
+    option:hover {
+      background: #ddd;
     }
     option:checked {
-      background: var(--ink);
+      background: var(--dark-key);
+      box-shadow:
+        inset 0 2px 4px #0006,
+        0 1px white;
       color: white;
     }
     option:focus-visible {
@@ -452,20 +504,14 @@ select {
       outline-offset: -4px;
     }
     .subdivision select::picker(select) {
-      min-width: max(anchor-size(width), 232px);
+      min-width: max(anchor-size(width), 236px);
     }
-    .subdivision option {
-      gap: 8px;
-    }
-    .beats:open::picker(select) {
-      display: grid;
+    .beats select:open::picker(select) {
       grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
     }
     .beats option {
       justify-content: center;
       padding: 0;
-      font-variant-numeric: tabular-nums;
     }
     .beats option::checkmark {
       display: none;
@@ -587,7 +633,7 @@ select {
   font-size: 17px;
 }
 .play {
-  background: linear-gradient(#323232, #191919);
+  background: var(--dark-key);
   color: white;
   border-color: #111;
   --shine: #505050;
@@ -726,12 +772,6 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
   section {
     margin-block: 10px 14px;
   }
-  select {
-    padding-inline: 9px 24px;
-  }
-  .menu::after {
-    right: 11px;
-  }
   .actions button {
     height: clamp(56px, 8dvh, 72px);
     font-size: 15px;
@@ -780,12 +820,6 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
   .accent {
     font-size: 11px;
   }
-  select {
-    padding-inline: 9px 24px;
-  }
-  .menu::after {
-    right: 11px;
-  }
   .volume,
   .accent {
     margin-top: 0;
@@ -818,6 +852,7 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
     padding-inline: 3px;
   }
   .subdivision::before,
+  .beat-count,
   .menu::after {
     display: none;
   }
