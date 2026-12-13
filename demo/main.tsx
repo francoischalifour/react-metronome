@@ -8,7 +8,7 @@ import { Subdivision, TimeSignature } from './RhythmSelect';
 import {
   useSessions,
   metronomeOptions,
-  meterSettings,
+  meterChoice,
   editBeat,
   useDrillProgress,
 } from './sessions';
@@ -32,7 +32,7 @@ function App() {
     minutes,
   } = settings;
   const changeMeter = useCallback(
-    (value: string) => change(meterSettings(value)),
+    (value: string) => change(meterChoice(value)),
     [change]
   );
   const changeSubdivision = useCallback(

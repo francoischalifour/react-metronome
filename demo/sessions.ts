@@ -112,6 +112,19 @@ export function patternSettings({
     swing: undefined,
   };
 }
+/** Settings for a meter picked from the main menu, grouped like the presets. */
+const meterPresets: Partial<Record<string, string>> = {
+  '6/8': '6/8 · in two',
+  '7/8': '7/8 · 2 + 2 + 3',
+};
+export function meterChoice(value: string): Partial<Settings> {
+  const preset = patterns.find(p => p.name === meterPresets[value]);
+  if (preset) return patternSettings(preset);
+  // Other compound meters count dotted quarters in three, like 6/8 in two.
+  if (value === '9/8' || value === '12/8')
+    return { ...meterSettings(value), subdivision: 3, swing: undefined };
+  return meterSettings(value);
+}
 export function ratioSettings(value: string): Partial<Settings> {
   if (value === 'off') return { polyrhythm: undefined };
   const [cross, base] = value.split(':');

@@ -55,7 +55,11 @@ export function Display({
         <output className={tapping ? 'lit' : undefined}>{label()}</output>
         {clock}
         <span aria-live="off">
-          Beat {isGap ? '–' : beat || '–'} / {beats.length}
+          {isGap || beat
+            ? `Beat ${isGap ? '–' : beat} / ${beats.length}`
+            : beats.length === 1
+              ? '1 beat'
+              : beats.length + ' beats'}
         </span>
       </div>
       <fieldset className="meter" aria-label="Beats">

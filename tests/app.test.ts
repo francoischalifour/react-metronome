@@ -511,7 +511,7 @@ test('counts 6/8 in two or six and displays the current pulse', async () => {
   await page
     .getByRole('combobox', { name: 'Time signature' })
     .selectOption('6/8');
-  expect(await page.getByText('Beat – / 2').isVisible()).toBe(true);
+  expect(await page.getByText('2 beats').isVisible()).toBe(true);
   expect(
     await page.getByText('dotted quarter', { exact: true }).first().isVisible()
   ).toBe(true);
@@ -521,7 +521,7 @@ test('counts 6/8 in two or six and displays the current pulse', async () => {
     .getByRole('combobox', { name: 'BPM counts' })
     .selectOption('eighth');
   await page.getByRole('button', { name: 'Done' }).tap();
-  expect(await page.getByText('Beat – / 6').isVisible()).toBe(true);
+  expect(await page.getByText('6 beats').isVisible()).toBe(true);
   expect(
     await page
       .getByRole('slider', { name: /Tempo/ })
@@ -860,7 +860,7 @@ test('Play becomes Stop immediately while audio is blocked, without inventing a 
     false
   );
   await page.getByText('Starting', { exact: true }).waitFor({ timeout: 2000 });
-  expect(await page.getByText('Beat – / 4').isVisible()).toBe(true);
+  expect(await page.getByText('4 beats').isVisible()).toBe(true);
   await stop.tap();
   expect(await play.isVisible()).toBe(true);
   await page.close();

@@ -295,7 +295,7 @@ export function Sessions({
           ? 'The count-in plays before practice. Bar settings apply on the next start.'
           : settings.minutes
             ? 'Playback stops when time runs out. Each start resets the timer.'
-            : 'Each start begins a new session.'}
+            : 'The timer resets each time you press Play.'}
       </p>
       <form
         className="save"
