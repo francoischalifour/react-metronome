@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "build": "tsdown -F engine && tsdown -F react",
-    "build:app": "bun demo/build.ts",
+    "build:app": "bun run build && bun demo/build.ts",
     "dev": "bun run build && bun demo/index.html",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --type-aware packages/*/src demo tests",

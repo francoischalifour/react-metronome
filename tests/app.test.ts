@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 
 import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -11,7 +12,11 @@ let url: string;
 let server: ReturnType<typeof createServer>;
 
 beforeAll(async () => {
-  execFileSync('bun', ['run', 'build:app'], { stdio: 'pipe' });
+  execFileSync(
+    'bun',
+    [fileURLToPath(new URL('../demo/build.ts', import.meta.url))],
+    { stdio: 'pipe' }
+  );
   const types = new Map([
     ['html', 'text/html'],
     ['webmanifest', 'application/manifest+json'],
