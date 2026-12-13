@@ -3,6 +3,7 @@ import {
   type MetronomeOptions,
 } from '@francoischalifour/react-metronome';
 import { Activity, StrictMode, useEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
 const root = createRoot(
@@ -28,10 +29,7 @@ function App(options: MetronomeOptions) {
       <button onClick={() => render({ ...options, bpm: 200 })}>
         {options.bpm}
       </button>
-      <output
-        data-beats={options.beatsPerBar}
-        data-division={options.subdivision}
-      >
+      <output>
         {beat}.{subBeat}
       </output>
       <span>{error?.message}</span>
@@ -45,12 +43,14 @@ function render(
   options: MetronomeOptions = initialOptions,
   mode: 'hidden' | 'visible' = 'visible'
 ) {
-  root.render(
-    <StrictMode>
-      <Activity mode={mode}>
-        <App {...options} />
-      </Activity>
-    </StrictMode>
+  flushSync(() =>
+    root.render(
+      <StrictMode>
+        <Activity mode={mode}>
+          <App {...options} />
+        </Activity>
+      </StrictMode>
+    )
   );
 }
 
