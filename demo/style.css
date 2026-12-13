@@ -229,6 +229,7 @@ input::-moz-range-thumb {
   gap: var(--gap);
 }
 .settings {
+  container-type: inline-size;
   align-items: center;
 }
 .settings label,
@@ -265,6 +266,56 @@ select {
     'Helvetica Neue',
     sans-serif;
 }
+
+@supports (mask: none) and selector(:has(*)) {
+  .subdivision:has(option[value='1']:checked),
+  .subdivision option[value='1'] {
+    --notation: url('../notation/quarter.svg');
+  }
+  .subdivision:has(option[value='2']:checked),
+  .subdivision option[value='2'] {
+    --notation: url('../notation/eighths.svg');
+  }
+  .subdivision:has(option[value='3']:checked),
+  .subdivision option[value='3'] {
+    --notation: url('../notation/triplets.svg');
+  }
+  .subdivision:has(option[value='4']:checked),
+  .subdivision option[value='4'] {
+    --notation: url('../notation/sixteenths.svg');
+  }
+
+  .subdivision::before,
+  .subdivision option::before {
+    content: '';
+    width: 35px;
+    height: 28px;
+    background: currentColor;
+    mask: var(--notation) center / contain no-repeat;
+    pointer-events: none;
+  }
+  .subdivision::before {
+    position: absolute;
+    z-index: 1;
+    bottom: 10px;
+    left: 14px;
+  }
+  .subdivision select {
+    padding-left: 58px;
+  }
+
+  @container (width < 450px) {
+    .subdivision::before {
+      inset: -6px 0 auto auto;
+      width: 30px;
+      height: 24px;
+    }
+    .subdivision select {
+      padding-left: 10px;
+    }
+  }
+}
+
 @supports (appearance: base-select) and selector(select::picker(select)) {
   @media (forced-colors: none) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
     select,
@@ -319,6 +370,12 @@ select {
     option:focus-visible {
       outline: 2px solid currentColor;
       outline-offset: -4px;
+    }
+    .subdivision select::picker(select) {
+      min-width: max(anchor-size(width), 232px);
+    }
+    .subdivision option {
+      gap: 8px;
     }
     .beats:open::picker(select) {
       display: grid;
@@ -604,9 +661,10 @@ dialog button {
   select {
     appearance: auto;
   }
-  select {
+  .menu select {
     padding-inline: 3px;
   }
+  .subdivision::before,
   .menu::after {
     display: none;
   }

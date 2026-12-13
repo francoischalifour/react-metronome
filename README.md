@@ -90,12 +90,12 @@ If you count quarter notes, a value of `5` gives you a [time signature](https://
 
 The number of evenly spaced clicks per beat, including the click on the beat itself. The notation below assumes a quarter-note beat.
 
-| Value | Description          |                                                                                                                                             |
-| ----- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `1`   | Quarter notes        | <img src="https://user-images.githubusercontent.com/6137112/33534626-a8edf734-d876-11e7-841a-cd9a7b339303.png" alt="Quarter" height="24">   |
-| `2`   | Eighth notes         | <img src="https://user-images.githubusercontent.com/6137112/33534624-a8bb266a-d876-11e7-9195-2e0a7cce1cff.png" alt="Eighth" height="24">    |
-| `3`   | Eighth-note triplets | <img src="https://user-images.githubusercontent.com/6137112/33534625-a8d52baa-d876-11e7-9a15-745682939888.png" alt="Triplet" height="24">   |
-| `4`   | Sixteenth notes      | <img src="https://user-images.githubusercontent.com/6137112/33534627-a91dd5da-d876-11e7-8916-2bee2ce368d8.png" alt="Sixteenth" height="24"> |
+| Value | Description          | One beat                                                            |
+| ----- | -------------------- | ------------------------------------------------------------------- |
+| `1`   | Quarter notes        | <img src="./notation/quarter.svg" alt="" width="40" height="32">    |
+| `2`   | Eighth notes         | <img src="./notation/eighths.svg" alt="" width="40" height="32">    |
+| `3`   | Eighth-note triplets | <img src="./notation/triplets.svg" alt="" width="40" height="32">   |
+| `4`   | Sixteenth notes      | <img src="./notation/sixteenths.svg" alt="" width="40" height="32"> |
 
 At `120` BPM with `subdivision: 3`, you hear six clicks per second. The first click of each group marks the beat.
 

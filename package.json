@@ -19,7 +19,8 @@
   "type": "module",
   "sideEffects": false,
   "files": [
-    "dist"
+    "dist",
+    "notation/*.svg"
   ],
   "exports": {
     ".": {

@@ -142,7 +142,7 @@ function App() {
             ))}
           </select>
         </label>
-        <label className="menu">
+        <label className="menu subdivision">
           Subdivision
           <select
             value={division}
