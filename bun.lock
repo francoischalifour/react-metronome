@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "react-metronome",
+      "name": "@francoischalifour/react-metronome",
       "devDependencies": {
         "@types/bun": "1.4.3",
         "@types/react": "19.3.0",

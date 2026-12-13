@@ -1,6 +1,9 @@
+import {
+  useMetronome,
+  type MetronomeOptions,
+} from '@francoischalifour/react-metronome';
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { useMetronome, type MetronomeOptions } from 'react-metronome';
 
 const root = createRoot(
   document.body.appendChild(document.createElement('main'))

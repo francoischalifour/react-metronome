@@ -1,9 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import {
+  useMetronome,
+  type MetronomeOptions,
+} from '@francoischalifour/react-metronome';
 import { chromium, type Browser, type Page } from 'playwright';
 import { renderToString } from 'react-dom/server';
-import { useMetronome, type MetronomeOptions } from 'react-metronome';
 import { beforeAll, afterAll, expect, test } from 'vitest';
 
 function Server(options: MetronomeOptions) {

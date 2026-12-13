@@ -24,11 +24,11 @@ The app starts at 70% volume. Turn the volume down to zero for a visual pulse, o
 
 ## Use the hook
 
-The `react-metronome` library requires React 16.8 or later. Web Audio loops a synthesized measure independently of React. No samples to download, worker scripts or runtime dependencies beyond React.
+The `@francoischalifour/react-metronome` library requires React 16.8 or later. Web Audio loops a synthesized measure independently of React. No samples to download, worker scripts or runtime dependencies beyond React.
 
 ```tsx
 import { useState } from 'react';
-import { useMetronome } from 'react-metronome';
+import { useMetronome } from '@francoischalifour/react-metronome';
 
 export function Practice() {
   const [tempo, setTempo] = useState(120);
