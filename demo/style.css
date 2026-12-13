@@ -194,34 +194,64 @@
     margin: 0;
   }
   .meter {
-    height: 44px;
-    margin: -10px -3px -16px;
+    gap: 4px;
+    margin-top: 4px;
   }
-  .meter,
-  .pulses {
-    align-items: flex-end;
-  }
+  /* The whole button stays clickable; the cell inside carries the state. */
   .pulses {
     min-width: 0;
-    padding: 0 3px 16px;
-    gap: 1px;
     flex: 1;
+    align-items: stretch;
+    padding-block: 8px;
+    --cell-height: 28px;
+  }
+  .cell {
+    position: relative;
+    flex: 1;
+    display: flex;
+    height: var(--cell-height);
+    border: 1px solid #8a8a8a;
+    border-radius: 6px;
+    background: #dcdcdc;
+    box-shadow: inset 0 1px 2px #0002;
     & i {
-      height: 8px;
-      background: #cdcdcd;
-      box-shadow:
-        inset 0 1px 2px #0003,
-        0 1px white;
       flex: 1;
-      border-radius: 2px;
     }
-    & i.active {
-      background: var(--ink);
+    & i + i {
+      border-inline-start: 1px solid #0003;
+    }
+    & b {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font: 600 13px var(--mono);
+      color: var(--legend);
     }
   }
-
-  .pulses.accent i:first-child {
-    height: 12px;
+  .cell.lit {
+    border-color: var(--ink);
+    background: var(--ink);
+    box-shadow: none;
+    /* Later clicks of the lit beat stay dimmer until they sound. */
+    & i.active ~ i {
+      background: #ffffff38;
+    }
+    & i + i {
+      border-color: #fff5;
+    }
+    & b {
+      color: white;
+    }
+  }
+  /* Accents keep a shape cue above the cell, lit or not. */
+  .pulses.accent .cell::before {
+    content: '';
+    position: absolute;
+    inset: -8px -1px auto;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ink);
   }
   .tempo {
     justify-content: space-between;
@@ -633,9 +663,9 @@
       }
     }
   }
-  .pulses.silent i:not(.active) {
+  .pulses.silent .cell:not(.lit) {
     background: transparent;
-    border: 1px dashed #888;
+    border-style: dashed;
     box-shadow: none;
   }
   .practice-trigger {
@@ -1244,6 +1274,9 @@
     .dial {
       width: min(calc(100% - 118px), 34dvh, 320px);
     }
+    .pulses {
+      --cell-height: 40px;
+    }
 
     .display,
     .settings label,
@@ -1365,15 +1398,23 @@
     .knob i::before {
       background: CanvasText;
     }
-    .pulses i {
-      border: 1px solid CanvasText;
+    .cell {
+      border-color: CanvasText;
     }
-    .pulses i.active {
-      background: Highlight;
+    .cell.lit {
       forced-color-adjust: none;
+      background: Highlight;
+      border-color: Highlight;
+      & b {
+        color: HighlightText;
+      }
+    }
+    .pulses.accent .cell::before {
+      forced-color-adjust: none;
+      background: CanvasText;
     }
     .pads .silent,
-    .pulses.silent i {
+    .pulses.silent .cell {
       border-style: dashed;
     }
     .pads .accent,

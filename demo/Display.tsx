@@ -67,16 +67,19 @@ export function Display({
               if (!pending && !countInRemaining) onBeat(i);
             }}
           >
-            {Array.from({ length: subdivision }, (_, j) => (
-              <i
-                key={j}
-                className={
-                  !isGap && beat === i + 1 && subBeat === j + 1
-                    ? 'active'
-                    : undefined
-                }
-              />
-            ))}
+            <span className={!isGap && beat === i + 1 ? 'cell lit' : 'cell'}>
+              {Array.from({ length: subdivision }, (_, j) => (
+                <i
+                  key={j}
+                  className={
+                    !isGap && beat === i + 1 && subBeat === j + 1
+                      ? 'active'
+                      : undefined
+                  }
+                />
+              ))}
+              <b>{i + 1}</b>
+            </span>
           </button>
         ))}
       </fieldset>
