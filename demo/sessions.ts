@@ -137,9 +137,17 @@ const initial: Settings = {
   minutes: 0,
 };
 
+export function metronomeOptions({
+  minutes: _minutes,
+  volume,
+  ...exercise
+}: Settings): MetronomeOptions {
+  return { ...exercise, volume: volume / 100 };
+}
+
 export function valid(settings: Settings) {
   try {
-    createMetronome({ ...settings, volume: settings.volume / 100 });
+    createMetronome(metronomeOptions(settings));
     return (
       Array.isArray(settings.pattern) &&
       settings.pattern.every(

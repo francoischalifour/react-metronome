@@ -5,7 +5,12 @@ import { createRoot } from 'react-dom/client';
 import { Display } from './Display';
 import { Practice } from './Practice';
 import { Subdivision, TimeSignature } from './RhythmSelect';
-import { useSessions, meterSettings, editBeat } from './sessions';
+import {
+  useSessions,
+  metronomeOptions,
+  meterSettings,
+  editBeat,
+} from './sessions';
 import { Shortcuts } from './Shortcuts';
 import { TempoControls, clampTempo } from './TempoControls';
 import { Timer } from './Timer';
@@ -18,48 +23,26 @@ function App() {
   const {
     bpm,
     pattern,
-    countInBars,
-    durationBars,
     subdivision,
     swing,
     volume,
     practice,
     timeSignature,
-    beatUnit,
-    polyrhythm,
-    sound,
     minutes,
   } = settings;
   const [message, setMessage] = useState('');
+  const { start, stop, ...playback } = useMetronome(metronomeOptions(settings));
   const {
     status,
     error,
     beat,
-    subBeat,
-    start,
-    stop,
     bpm: playingBpm,
     pattern: playingBeats,
     timeSignature: playingSignature,
-    beatUnit: playingUnit,
-    subdivision: playingSubdivision,
     isGap,
     bar: barNumber,
     countInRemaining,
-  } = useMetronome({
-    bpm,
-    pattern,
-    countInBars,
-    durationBars,
-    subdivision,
-    swing,
-    volume: volume / 100,
-    timeSignature,
-    beatUnit,
-    polyrhythm,
-    sound,
-    practice,
-  });
+  } = playback;
   const index =
     typeof timeSignature === 'string' || barNumber === 0
       ? 0
@@ -69,7 +52,12 @@ function App() {
   const tempo = practice && 'stepBpm' in practice ? playingBpm : bpm;
   const active = status === 'playing' || status === 'starting';
   function toggle() {
-    if (active) return stop();
+    if (active) stop();
+    else startPlayback();
+  }
+
+  function startPlayback() {
+    if (active) return;
     // iOS can silence ambient Web Audio even while the clock is running.
     const { audioSession } = navigator as Navigator & {
       audioSession?: { type: string };
@@ -80,27 +68,7 @@ function App() {
   const { tapping, tap } = useTapTempo(changeTempo);
 
   const elapsedRef = useRef(0);
-  useWebMCP({
-    session,
-    toggle,
-    stop,
-    tap,
-    elapsedRef,
-    playback: {
-      status,
-      error: error?.message,
-      bpm: playingBpm,
-      bar: barNumber,
-      countInRemaining,
-      beat,
-      subBeat,
-      pattern: playingBeats,
-      timeSignature: playingSignature,
-      beatUnit: playingUnit,
-      subdivision: playingSubdivision,
-      isGap,
-    },
-  });
+  useWebMCP({ session, start: startPlayback, stop, tap, elapsedRef, playback });
 
   // Keep the light below rapid flashing rates, even with one-beat bars.
   const downbeat =
@@ -126,12 +94,11 @@ function App() {
       <main>
         <h1 className="sr-only">Metronome</h1>
         <Display
-          beats={playingBeats}
+          playback={playback}
           pending={
             expected !== playingSignature ||
             pattern[index]?.length !== playingBeats.length
           }
-          countInRemaining={countInRemaining}
           clock={
             <Timer
               elapsedRef={elapsedRef}
@@ -140,18 +107,13 @@ function App() {
               stop={stop}
             />
           }
-          isGap={isGap}
           onBeat={beat => change(editBeat(pattern, index, beat))}
-          subdivision={playingSubdivision}
-          beat={beat}
-          subBeat={subBeat}
-          status={status}
           tapping={tapping}
         />
         <output className="sr-only">{message}</output>
         <TempoControls
           bpm={tempo}
-          beatUnit={playingUnit}
+          beatUnit={playback.beatUnit}
           downbeat={downbeat}
           adjust={adjust}
           onChange={value => {

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { memo, useState, useMemo } from 'react';
 
 import {
   meterSettings,
@@ -169,7 +169,7 @@ export function RhythmOptions({
   );
 }
 
-function MeterSequence({
+const MeterSequence = memo(function MeterSequence({
   initial,
   change,
 }: {
@@ -221,7 +221,7 @@ function MeterSequence({
       </p>
     </>
   );
-}
+});
 
 export function Sessions({
   settings,

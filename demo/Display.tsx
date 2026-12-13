@@ -1,34 +1,31 @@
-import type { useMetronome } from '@francoischalifour/react-metronome';
+import type { MetronomeSnapshot } from '@francoischalifour/react-metronome';
 
-import { pulse, type Pattern } from './sessions';
+import { pulse } from './sessions';
 
 interface DisplayProps {
-  beats: Pattern;
-  subdivision: number;
-  beat: number;
-  subBeat: number;
-  status: ReturnType<typeof useMetronome>['status'];
-  isGap: boolean;
+  playback: MetronomeSnapshot;
   pending: boolean;
   tapping: boolean;
   clock: React.ReactNode;
-  countInRemaining: number;
   onBeat: (index: number) => void;
 }
 
 export function Display({
-  beats,
-  subdivision,
-  beat,
-  subBeat,
-  status,
-  isGap,
+  playback,
   pending,
   tapping,
   clock,
-  countInRemaining,
   onBeat,
 }: DisplayProps) {
+  const {
+    pattern: beats,
+    subdivision,
+    beat,
+    subBeat,
+    status,
+    isGap,
+    countInRemaining,
+  } = playback;
   return (
     <div className="display">
       <div className="info">

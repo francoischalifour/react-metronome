@@ -1,3 +1,4 @@
+import type { MetronomeSnapshot } from '@francoischalifour/metronome';
 import { useEffect, useEffectEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -5,7 +6,6 @@ import {
   beatUnits,
   countIns,
   sessionLengths,
-  type Pattern,
   meterSettings,
   bars,
   durations,
@@ -22,21 +22,8 @@ import {
 type Input = Record<string, unknown>;
 interface Controls {
   session: ReturnType<typeof useSessions>;
-  playback: {
-    status: string;
-    bpm: number;
-    bar: number;
-    beat: number;
-    subBeat: number;
-    isGap: boolean;
-    timeSignature: string;
-    beatUnit: string;
-    pattern: Pattern;
-    countInRemaining: number;
-    subdivision: number;
-    error?: string;
-  };
-  toggle: () => void;
+  playback: MetronomeSnapshot;
+  start: () => void;
   stop: () => void;
   tap: () => void;
   elapsedRef: RefObject<number>;
@@ -339,7 +326,7 @@ function configure(session: Controls['session'], input: Input) {
 }
 
 function apply(tool: Tool, input: Input, current: Controls) {
-  const { session, playback, toggle, stop, tap } = current;
+  const { session, start, stop, tap } = current;
   const keys = Object.keys(input);
   check(
     keys.every(key => Object.hasOwn(tool.inputSchema.properties, key)),
@@ -354,9 +341,7 @@ function apply(tool: Tool, input: Input, current: Controls) {
       if (input.action === 'stop') return stop();
       if (input.action === 'tap') return tap();
       check(input.action === 'start', 'Expected start, stop or tap.');
-      if (playback.status !== 'starting' && playback.status !== 'playing')
-        toggle();
-      return;
+      return start();
     default: {
       check(
         typeof input.name === 'string' &&
@@ -414,7 +399,7 @@ export function useWebMCP(controls: Controls) {
               downbeatLight: session.downbeatLight,
               presets: presets.map(p => p.name),
               storageAvailable: stored,
-              playback,
+              playback: { ...playback, error: playback.error?.message },
               elapsedSeconds: elapsedRef.current,
             };
           },
