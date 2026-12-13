@@ -253,9 +253,10 @@ export function play(
   }
 
   function observe() {
-    const time =
-      context.getOutputTimestamp?.().contextTime ?? context.currentTime;
-    if (time < changedAt) {
+    const outputTime = context.getOutputTimestamp?.().contextTime;
+    const time = outputTime ?? context.currentTime;
+    // A new output clock can read zero while the first click is still queued.
+    if (outputTime === 0 || time < changedAt) {
       timer = setTimeout(observe, 8);
       return;
     }

@@ -365,10 +365,18 @@ test('waits for queued audio before applying a faster visual tempo', async () =>
     });
   });
   await page.getByText('Start').click();
-  await page.getByText('Stop').waitFor();
+  // The first click is queued, but no samples have reached the output yet.
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  expect(await page.getByRole('status').textContent()).toBe('0.0');
+  await page.evaluate(async () => {
+    const paused = window.offline.suspend(0.25);
+    void window.offline.startRendering();
+    await paused;
+  });
+  await page.getByText('1.1', { exact: true }).waitFor();
   await page.evaluate(async () => {
     const paused = window.offline.suspend(0.75);
-    void window.offline.startRendering();
+    await OfflineAudioContext.prototype.resume.call(window.offline);
     await paused;
   });
   await page.waitForFunction(() => window.app.events.includes('2.1'));
