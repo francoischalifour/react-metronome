@@ -1,188 +1,106 @@
-# react-metronome
+# React Metronome
 
-> React primitives for building metronomes on the web.
+A headless React metronome for the web. Bring your own controls and change tempo, meter or subdivisions during playback. Web Audio loops a synthesized measure independently of React. No samples to download, worker scripts or runtime dependencies beyond React.
 
-React component exposing the metronome's state via a
-[`render` prop](https://cdb.reacttraining.com/use-a-render-prop-50de598f11ce) to
-compute the UI. It uses a
-[Web Worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API)
-to not block the main JavaScript execution thread, assuring to stay in sync for
-a long time.
+## Try it locally
 
-No more "[Not quite my tempo](https://www.youtube.com/watch?v=xDAsABdkWSc)" 🥁.
-
-_Based on [Chris Wilson](https://twitter.com/cwilso)'s work:
-["Scheduling Web Audio with Precision"](https://www.html5rocks.com/en/tutorials/audio/scheduling/)._
-
-## Installation
+This checkout targets React 16.8+ and browsers with Web Audio. To try the demo before publication, install Bun and Node.js 24+ and run these commands from the repository root.
 
 ```sh
-# not published yet
+bun install --frozen-lockfile
 ```
 
-> This package depends on [`react`](https://github.com/facebook/react). Make
-> sure to install it as well.
-
-## Usage
-
-```js
-const MusicApp = () => (
-  <Metronome
-    tempo={69}
-    render={({
-      tempo,
-      beatsPerMeasure,
-      playing,
-      beat,
-      subdivision,
-      onPlay,
-      onBpmChange,
-    }) => (
-      <div>
-        <header>
-          {tempo} <small>BPM</small>
-          {beatsPerMeasure}/{beatsPerMeasure} <small>T.S.</small>
-        </header>
-
-        <main>
-          <input
-            type="range"
-            min={40}
-            max={240}
-            value={tempo}
-            onChange={event => onBpmChange(event.target.value)}
-          />
-          {beat}/{beatsPerMeasure}
-          <button onClick={onPlay}>{playing ? 'Pause' : 'Play'}</button>
-        </main>
-      </div>
-    )}
-  />
-)
+```sh
+bun run dev
 ```
 
-The component uses a
-[`render` prop](https://cdb.reacttraining.com/use-a-render-prop-50de598f11ce)
-and ignores children.
+Open the URL printed by Bun. Tap a few beats to set the tempo or use the slider. Try five beats per bar with triplets and listen for the higher click every 15 pulses.
 
-## Props
+## Use the hook
 
-### tempo
+```tsx
+import { useState } from 'react';
+import { useMetronome } from 'react-metronome';
 
-> `number` | defaults to `120`
+export function Practice() {
+  const [tempo, setTempo] = useState(120);
+  const { beat, playing, starting, toggle, error } = useMetronome({
+    tempo,
+    beatsPerMeasure: 5,
+    subdivision: 3,
+  });
 
-The tempo or BPM
-([beats per minute](https://en.wikipedia.org/wiki/Tempo#Beats_per_minute)) of
-the metronome.
+  return (
+    <>
+      <label>
+        {tempo} BPM
+        <input
+          type="range"
+          min={40}
+          max={240}
+          value={tempo}
+          onChange={event => setTempo(event.target.valueAsNumber)}
+        />
+      </label>
+      <button onClick={toggle}>
+        {starting ? 'Cancel' : playing ? 'Stop' : 'Play'}
+      </button>
+      <span>{beat} / 5</span>
+      {error && <p role="alert">{error.message}</p>}
+    </>
+  );
+}
+```
 
-### beatsPerMeasure
+Call `start()` or `toggle()` from a user gesture so the browser can unlock audio. The hook creates an audio context on demand and closes it on stop or unmount. Server rendering needs no browser globals. In a React Server Components app, put the hook in a client component.
 
-> `number` | defaults to `4`
+### Options
 
-The number of ticks per measure. A value of `5` means a
-[time signature](https://en.wikipedia.org/wiki/Time_signature) of 5/4.
+| Option                 | Default | Meaning                                                                         |
+| ---------------------- | ------- | ------------------------------------------------------------------------------- |
+| `tempo`                | 120     | Beats per minute, 20–400, including decimals                                    |
+| `beatsPerMeasure`      | 4       | Whole number of beats per bar, 1–16                                             |
+| `subdivision`          | 1       | Pulses per beat, 1 (quarter notes), 2 (eighths), 3 (triplets) or 4 (sixteenths) |
+| `beatFrequency`        | 880     | Pitch of the first beat in Hz, 20–10,000                                        |
+| `subdivisionFrequency` | 440     | Pitch of other beats and subdivisions in Hz, 20–10,000                          |
+| `beatVolume`           | 1       | Gain on every main beat, 0–1                                                    |
+| `subdivisionVolume`    | 0.5     | Gain between beats, 0–1                                                         |
+| `autoplay`             | false   | Attempt to start on mount. Browser policy may block this.                       |
 
-### subdivision
+Invalid numeric settings throw `RangeError` during render. Pass updated settings to change the pattern while keeping the current fractional beat. Set both frequencies equal for an unaccented bar.
 
-> `number` | defaults to `1`
+### Controls and callbacks
 
-The number of ticks per beat. Possible values are:
+The hook returns the current numeric settings and these controls.
 
-| Value | Description     |                                                                                                                                             |
-| ----- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `1`   | Half notes      | <img src="https://user-images.githubusercontent.com/6137112/33534626-a8edf734-d876-11e7-841a-cd9a7b339303.png" alt="Half" height="24">      |
-| `2`   | Eighth notes    | <img src="https://user-images.githubusercontent.com/6137112/33534624-a8bb266a-d876-11e7-9195-2e0a7cce1cff.png" alt="Eighth" height="24">    |
-| `3`   | Triplet notes   | <img src="https://user-images.githubusercontent.com/6137112/33534625-a8d52baa-d876-11e7-9a15-745682939888.png" alt="Triplet" height="24">   |
-| `4`   | Sixteenth notes | <img src="https://user-images.githubusercontent.com/6137112/33534627-a91dd5da-d876-11e7-8916-2bee2ce368d8.png" alt="Sixteenth" height="24"> |
+- `start()` requests playback. `starting` stays true while audio unlocks. A failed request or three-second timeout sets `error`. Starting again clears it.
+- `stop()` cancels startup or stops playback and resets the counters. `toggle()` switches between starting and stopping.
+- `playing` indicates active playback. `beat` and `subBeat` count from one within the bar and beat respectively. Both are zero before the first pulse and after stopping.
 
-### autoplay
+Pass `onStart`, `onStop`, `onTick` (main beats) or `onSubtick` (every pulse, including main beats) to receive a `MetronomeState` snapshot. The hook also exports its types as `MetronomeOptions` and `MetronomeControls`.
 
-> `boolean` | defaults to `false`
+Web Audio repeats one mono bar at 24 kHz. A 4-beat bar at 120 BPM takes 192 KB of sample data. Editing the settings replaces the bar. The UI reads the audio clock and skips missed notifications after a stall. Use callbacks for visual feedback only. Background tabs can throttle callbacks, devices can suspend audio, and output latency varies.
 
-`true` if the metronome should start on mount, `false` otherwise.
+### Render prop compatibility
 
-### beatFrequency
-
-> `number` | defaults to `880`
-
-The
-[frequency](https://developer.mozilla.org/fr/docs/Web/API/OscillatorNode/frequency)
-in hertz of the main beat.
-
-### beatVolume
-
-> `number` | defaults to `1`
-
-The volume (or
-[gain](https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/createGain))
-of the main beat. Between `0` and `1`.
-
-### subdivisionFrequency
-
-> `number` | defaults to `440`
-
-The
-[frequency](https://developer.mozilla.org/fr/docs/Web/API/OscillatorNode/frequency)
-in hertz of the subdivision beats.
-
-### subdivisionVolume
-
-> `number` | defaults to `0.5`
-
-The volume (or
-[gain](https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/createGain))
-of the subdivision beats. Between `0` and `1`.
-
-### render
-
-> `function` | no default
-
-The function to describe the UI of the metronome based on its state. The state
-object composed of:
-
-| Property          | Type                      | Description                                            |
-| ----------------- | ------------------------- | ------------------------------------------------------ |
-| `tempo`           | `number`                  | The tempo (beats per minute) of the metronome          |
-| `beatsPerMeasure` | `number`                  | The number of beats per measure                        |
-| `playing`         | `boolean`                 | `true` if the metronome has started, `false` otherwise |
-| `beat`            | `number`                  | The current beat count                                 |
-| `subdivision`     | `number`                  | The subdivision of a beat                              |
-| `onBpmChange`     | `function(tempo: number)` | The function to call to change the `tempo`             |
-| `onPlay`          | `function()`              | The function to call to toggle the `playing` value     |
-
-### onTick
-
-> `function` | no default
-
-Called when a beat increments.
-
-### onSubtick
-
-> `function` | no default
-
-Called when a subdivision tick increments.
-
-### onStart
-
-> `function` | no default
-
-Called when the metronome starts.
-
-### onStop
-
-> `function` | no default
-
-Called when the metronome stops.
+The default export and named `Metronome` component accept the same options and a `render` function. It receives the hook controls plus `onPlay` (toggle), `onTempoChange` and its alias `onBpmChange`. The tempo handlers also accept numeric strings from range inputs. This version requires hooks and ships ESM and CommonJS with TypeScript declarations. The old UMD bundle is no longer built.
 
 ## Development
 
-* From the root folder:
-  * Watch changes: `yarn start`
-* From the `demo/` folder:
-  * Run app: `yarn start`
+Install the browser once for the Web Audio tests.
 
-Every time you make changes to the library, the browser injects the new code into the app.
+```sh
+bun x playwright install chromium
+```
+
+Build both package formats, typecheck, lint, check formatting and unused code, then run Vitest against the built package.
+
+```sh
+bun run check
+```
+
+The browser tests use Chromium's offline audio renderer to measure individual click positions and live audio contexts to exercise playback and cancellation.
 
 ## License
 
-MIT © [François Chalifour](https://francoischalifour.com)
+[MIT](./LICENSE) © François Chalifour
