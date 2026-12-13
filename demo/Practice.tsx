@@ -23,7 +23,7 @@ function Setting({
   onChange: (value: number) => void;
 }) {
   return (
-    <label className="menu">
+    <label className="menu numbers">
       {label}
       <select
         className="key"

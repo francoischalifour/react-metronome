@@ -114,7 +114,7 @@ export function RhythmOptions({
             ? `Alternate bars of ${beats.length} and ${alternateBeats} beats at the same pulse.`
             : 'Choose a second pulse across the bar or change the length of every other bar.'}
       </p>
-      <label className="light-toggle">
+      <label className="toggle">
         Downbeat light
         <input
           type="checkbox"
@@ -144,7 +144,7 @@ export function Sessions({
   );
   return (
     <>
-      <label className="menu">
+      <label className="menu durations">
         Practice timer
         <select
           className="key"
@@ -183,7 +183,7 @@ export function Sessions({
             onChange={event => setName(event.target.value)}
           />
         </label>
-        <button className="key" disabled={!trimmed || duplicate}>
+        <button className="key accent" disabled={!trimmed || duplicate}>
           Save
         </button>
       </form>
@@ -202,7 +202,17 @@ export function Sessions({
             aria-label={'Remove ' + p.name}
             onClick={() => removePreset(p.name)}
           >
-            ×
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            >
+              <path d="M3 3l10 10M13 3L3 13" />
+            </svg>
           </button>
         </div>
       ))}

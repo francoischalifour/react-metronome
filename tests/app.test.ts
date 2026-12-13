@@ -86,7 +86,21 @@ test('app shortcuts respect focus, native controls and the shortcut preference',
   await volume.press('ArrowDown');
   expect(await volume.inputValue()).toBe('69');
   expect(await tempo.inputValue()).toBe('129');
-  await page.getByRole('button', { name: 'Beat 1, accent' }).press('Space');
+  const pad = page.getByRole('button', { name: 'Beat 1, accent' });
+  await pad.focus();
+  await page.keyboard.down('Space');
+  await page.keyboard.down('Space');
+  await page.keyboard.up('Space');
+  const stop = page.getByRole('button', { name: 'Stop' });
+  await stop.waitFor();
+  expect(await pad.isVisible()).toBe(true);
+  await volume.press('Space');
+  await page.getByRole('button', { name: 'Play' }).waitFor();
+  await meter.press('Space');
+  await stop.waitFor();
+  await page.getByRole('button', { name: 'Tap tempo' }).press('Space');
+  await page.getByRole('button', { name: 'Play' }).waitFor();
+  await pad.press('Enter');
   expect(
     await page.getByRole('button', { name: 'Beat 1, silent' }).isVisible()
   ).toBe(true);
@@ -450,9 +464,16 @@ test('keyboard navigation moves across practice panels without changing tempo', 
   await page.getByRole('tabpanel', { name: 'Rhythm' }).waitFor();
   await page.keyboard.press('End');
   await page.getByRole('tabpanel', { name: 'Session' }).waitFor();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  const name = page.getByLabel('Preset name');
+  await name.pressSequentially('Slow blues');
+  expect(await name.inputValue()).toBe('Slow blues');
+  await page.getByRole('tab', { name: 'Session' }).press('ArrowRight');
   await page.getByRole('tabpanel', { name: 'Training' }).waitFor();
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Stop' }).waitFor();
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: 'Play' }).waitFor();
   expect(await page.getByRole('slider', { name: /Tempo/ }).inputValue()).toBe(
     '120'
   );

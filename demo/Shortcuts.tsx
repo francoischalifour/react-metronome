@@ -38,23 +38,47 @@ export function Shortcuts({
       event.isComposing ||
       event.altKey ||
       event.ctrlKey ||
-      event.metaKey ||
-      document.querySelector('dialog[open]')
+      event.metaKey
     ) {
       return;
     }
-    // The browser may dispatch the next key before the dialog's close event.
+    // WebKit can deliver a key to the guide before its close handler runs.
     const target =
-      event.target instanceof Node && guide.current?.contains(event.target)
+      event.target instanceof Node &&
+      !guide.current?.open &&
+      guide.current?.contains(event.target)
         ? document.body
         : event.target;
     if (
       !(target instanceof HTMLElement) ||
       target.isContentEditable ||
-      target.closest('select,textarea,input:not([type=range])')
-    ) {
+      target.closest(
+        'textarea, input[type=text], option, [popover]:popover-open'
+      )
+    )
+      return;
+
+    // Space belongs to the transport even after adjusting a control.
+    if (event.key === ' ' && !event.shiftKey) {
+      if (
+        target.matches(':is(select:open)') ||
+        (guide.current?.open && target.matches('input'))
+      )
+        return;
+      event.preventDefault();
+      if (!event.repeat) toggle();
       return;
     }
+    if (
+      event.key === 'Enter' &&
+      target.matches('input[type=checkbox], input[type=radio]')
+    ) {
+      event.preventDefault();
+      if (!event.repeat) target.click();
+      return;
+    }
+    if (document.querySelector('dialog[open]') || target.closest('select'))
+      return;
     if (event.key === 'Escape') {
       stop();
       return;
@@ -70,10 +94,6 @@ export function Shortcuts({
       return;
     }
     if (target.closest('input, a')) return;
-    if (event.key === ' ' && !event.shiftKey && !target.closest('button')) {
-      event.preventDefault();
-      if (!event.repeat) toggle();
-    }
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
       adjust((event.key === 'ArrowUp' ? 1 : -1) * (event.shiftKey ? 10 : 1));
@@ -112,61 +132,65 @@ export function Shortcuts({
         Shortcuts
       </button>
       <dialog ref={guide} aria-labelledby="guide-title" onClose={restoreFocus}>
-        <h2 id="guide-title">Keyboard shortcuts</h2>
-        <dl>
-          <div>
-            <dt>Play or stop</dt>
-            <dd>
-              <kbd>Space</kbd>
-            </dd>
-          </div>
-          <div>
-            <dt>Stop or cancel</dt>
-            <dd>
-              <kbd>Esc</kbd>
-            </dd>
-          </div>
-          <div>
-            <dt>Tap tempo</dt>
-            <dd>
-              <kbd>T</kbd>
-            </dd>
-          </div>
-          <div>
-            <dt>Adjust by 1 BPM</dt>
-            <dd>
-              <kbd>↑</kbd> <kbd>↓</kbd>
-            </dd>
-          </div>
-          <div>
-            <dt>Adjust by 10 BPM</dt>
-            <dd>
-              <kbd>Shift</kbd> <kbd>↑</kbd> <kbd>↓</kbd>
-            </dd>
-          </div>
-          <div>
-            <dt>Show shortcuts</dt>
-            <dd>
-              <kbd>?</kbd>
-            </dd>
-          </div>
-        </dl>
-        <p>Hold Shift or Command while clicking − or + to adjust by 10 BPM.</p>
-        <p>
-          Space activates the focused button. Arrow keys adjust the focused
-          slider or menu. Shortcuts pause while a menu has focus.
-        </p>
-        <label>
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={event => setEnabled(event.target.checked)}
-          />{' '}
-          Enable page shortcuts
-        </label>
         <form method="dialog">
-          <button className="key">Close</button>
+          <h2 id="guide-title">Shortcuts</h2>
+          <button className="key accent">Done</button>
         </form>
+        <div className="guide">
+          <dl>
+            <div>
+              <dt>Play or stop</dt>
+              <dd>
+                <kbd>Space</kbd>
+              </dd>
+            </div>
+            <div>
+              <dt>Stop or cancel</dt>
+              <dd>
+                <kbd>Esc</kbd>
+              </dd>
+            </div>
+            <div>
+              <dt>Tap tempo</dt>
+              <dd>
+                <kbd>T</kbd>
+              </dd>
+            </div>
+            <div>
+              <dt>Adjust by 1 BPM</dt>
+              <dd>
+                <kbd>↑</kbd> <kbd>↓</kbd>
+              </dd>
+            </div>
+            <div>
+              <dt>Adjust by 10 BPM</dt>
+              <dd>
+                <kbd>Shift</kbd> <kbd>↑</kbd> <kbd>↓</kbd>
+              </dd>
+            </div>
+            <div>
+              <dt>Show shortcuts</dt>
+              <dd>
+                <kbd>?</kbd>
+              </dd>
+            </div>
+          </dl>
+          <p>
+            Hold Shift or Command while clicking − or + to adjust by 10 BPM.
+          </p>
+          <p>
+            Space plays or stops, even in Practice. Press Enter to use the
+            focused control. Text fields and open menus keep their usual keys.
+          </p>
+          <label className="toggle">
+            Enable page shortcuts
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={event => setEnabled(event.target.checked)}
+            />
+          </label>
+        </div>
       </dialog>
     </>
   );

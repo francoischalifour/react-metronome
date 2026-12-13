@@ -165,6 +165,7 @@ function App() {
         <div className="actions">
           <button
             className="key accent"
+            aria-keyshortcuts={session.shortcuts ? 'Space' : undefined}
             onClick={toggle}
             onKeyDown={preventRepeat}
           >
@@ -185,7 +186,10 @@ function App() {
               if (event.isPrimary && event.button === 0) tap();
             }}
             onKeyDown={event => {
-              if (event.key === ' ' || event.key === 'Enter') {
+              if (
+                event.key === 'Enter' ||
+                (!session.shortcuts && event.key === ' ')
+              ) {
                 event.preventDefault();
                 if (!event.repeat) tap();
               }
