@@ -77,9 +77,6 @@
       "src/**/*.ts",
       "demo/**/*.tsx",
       "tests/**/*.ts*"
-    ],
-    "rules": {
-      "duplicates": "off"
-    }
+    ]
   }
 }

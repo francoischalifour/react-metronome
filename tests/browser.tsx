@@ -1,52 +1,47 @@
-import { StrictMode } from 'react';
+import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import Metronome, {
-  type MetronomeOptions,
-  type MetronomeControls,
-} from 'react-metronome';
+import { useMetronome, type MetronomeOptions } from 'react-metronome';
 
 const root = createRoot(
   document.body.appendChild(document.createElement('main'))
 );
 const events: string[] = [];
-let controls: MetronomeControls;
+
+function App(options: MetronomeOptions) {
+  const { status, beat, subBeat, error, start, stop } = useMetronome(options);
+  useEffect(() => {
+    events.push(status === 'playing' ? beat + '.' + subBeat : status);
+  }, [status, beat, subBeat]);
+  const active = status === 'playing' || status === 'starting';
+  return (
+    <>
+      <button onClick={active ? stop : start}>
+        {status === 'starting'
+          ? 'Cancel'
+          : status === 'playing'
+            ? 'Stop'
+            : 'Start'}
+      </button>
+      <button onClick={() => render({ ...options, tempo: 200 })}>
+        {options.tempo}
+      </button>
+      <output data-division={options.subdivision}>
+        {beat}.{subBeat}
+      </output>
+      <span>{error?.message}</span>
+    </>
+  );
+}
 
 function render(options: MetronomeOptions) {
   root.render(
     <StrictMode>
-      <Metronome
-        {...options}
-        onTick={s => events.push('beat ' + s.beat)}
-        onSubtick={s => events.push(s.beat + '.' + s.subBeat)}
-        onStart={() => events.push('start')}
-        onStop={() => events.push('stop')}
-        render={value => {
-          controls = value;
-          return (
-            <>
-              <button onClick={value.onPlay}>
-                {value.starting ? 'Cancel' : value.playing ? 'Stop' : 'Start'}
-              </button>
-              <button onClick={() => value.onTempoChange('200')}>
-                {value.tempo}
-              </button>
-              <span>{value.error?.message}</span>
-            </>
-          );
-        }}
-      />
+      <App {...options} />
     </StrictMode>
   );
 }
 
-export const app = {
-  render,
-  events,
-  unmount: () => root.unmount(),
-  get controls() {
-    return controls;
-  },
-};
+const app = { render, events, unmount: () => root.unmount() };
 declare global {
   interface Window {
     app: typeof app;

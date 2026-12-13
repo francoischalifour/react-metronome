@@ -3,24 +3,24 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium, type Browser, type Page } from 'playwright';
 import { renderToString } from 'react-dom/server';
-import Metronome from 'react-metronome';
+import { useMetronome, type MetronomeOptions } from 'react-metronome';
 import { beforeAll, afterAll, expect, test } from 'vitest';
 
+function Server(options: MetronomeOptions) {
+  const { status } = useMetronome(options);
+  return <b>{status}</b>;
+}
+
 test('renders on the server without audio and validates settings', () => {
-  expect(
-    renderToString(<Metronome autoplay render={m => <b>{m.tempo}</b>} />)
-  ).toBe('<b>120</b>');
-  expect(renderToString(<Metronome />)).toBe('');
+  expect(renderToString(<Server />)).toBe('<b>stopped</b>');
   for (const options of [
     { tempo: NaN },
     { tempo: 0 },
     { beatsPerMeasure: 2.5 },
     { subdivision: 5 },
-    { beatVolume: 1.1 },
+    { volume: 1.1 },
   ]) {
-    expect(() => renderToString(<Metronome {...options} />)).toThrow(
-      RangeError
-    );
+    expect(() => renderToString(<Server {...options} />)).toThrow(RangeError);
   }
 });
 
@@ -47,18 +47,21 @@ async function mount(page: Page) {
   await page.getByText('Start').click();
 }
 
-async function offlinePage(seconds: number) {
+async function offlinePage(seconds: number, rate = 48000) {
   const page = await browser.newPage();
-  await page.evaluate(duration => {
-    const offline = new OfflineAudioContext(1, duration * 48000, 48000);
-    Object.assign(offline, { resume: async () => {}, close: async () => {} });
-    Object.assign(window, {
-      AudioContext: function () {
-        return offline;
-      },
-      offline,
-    });
-  }, seconds);
+  await page.evaluate(
+    ({ duration, rate }) => {
+      const offline = new OfflineAudioContext(1, duration * rate, rate);
+      Object.assign(offline, { resume: async () => {}, close: async () => {} });
+      Object.assign(window, {
+        AudioContext: function () {
+          return offline;
+        },
+        offline,
+      });
+    },
+    { duration: seconds, rate }
+  );
   await page.addScriptTag({ content: bundle, type: 'module' });
   return page;
 }
@@ -74,13 +77,15 @@ test('renders five triplet beats per bar across the loop boundary', async () => 
       const sound = samples.slice(frame, frame + 8000);
       return {
         peak: Math.max(...sound),
+        firstZero: sound.findIndex((v, i) => i > 0 && v <= 0),
         start: sound.findIndex(n => n > 0.01),
         end: sound.findLastIndex(n => n > 0.01),
       };
     });
   });
   expect(clicks.map(c => c.start)).toEqual(Array(18).fill(1));
-  clicks.forEach(({ peak, end }, i) => {
+  clicks.forEach(({ peak, end, firstZero }, i) => {
+    expect(firstZero).toBe(Math.ceil(48000 / (2 * (i % 15 === 0 ? 880 : 440))));
     expect(peak).toBeCloseTo(i % 3 === 0 ? 0.95 : 0.465, 1);
     expect(end).toBeLessThan(1440);
   });
@@ -90,14 +95,14 @@ test('renders five triplet beats per bar across the loop boundary', async () => 
 test('plays, changes tempo live, stops and restarts on beat one', async () => {
   const page = await browser.newPage();
   await mount(page);
-  await page.waitForFunction(() => window.app.events.includes('beat 2'));
+  await page.waitForFunction(() => window.app.events.includes('2.1'));
   expect(await page.evaluate(() => window.app.events.slice(0, 6))).toEqual([
-    'start',
-    'beat 1',
+    'stopped',
+    'starting',
     '1.1',
     '1.2',
     '1.3',
-    'beat 2',
+    '2.1',
   ]);
   await page.getByText('120').click();
   await page.getByText('200').waitFor();
@@ -106,10 +111,9 @@ test('plays, changes tempo live, stops and restarts on beat one', async () => {
   await page.waitForFunction(
     () => window.app.events.filter(e => e === '1.1').length === 2
   );
-  expect(await page.evaluate(() => window.app.events.slice(-4))).toEqual([
-    'stop',
-    'start',
-    'beat 1',
+  expect(await page.evaluate(() => window.app.events.slice(-3))).toEqual([
+    'stopped',
+    'starting',
     '1.1',
   ]);
   await page.evaluate(() => window.app.unmount());
@@ -137,8 +141,10 @@ test('ignores a stale resume rejection after cancellation', async () => {
   await page.evaluate(() => window.dispatchEvent(new Event('late')));
   await page.waitForFunction(() => window.app.events.includes('1.2'));
   expect(await page.evaluate(() => window.app.events)).toEqual([
-    'start',
-    'beat 1',
+    'stopped',
+    'starting',
+    'stopped',
+    'starting',
     '1.1',
     '1.2',
   ]);
@@ -180,26 +186,26 @@ test('recovers the current position after a stall without replaying missed pulse
     void window.offline.startRendering();
     await paused;
   });
-  await page.waitForFunction(() => window.app.controls.beat === 2);
+  await page.waitForFunction(() => window.app.events.includes('2.2'));
   expect(await page.evaluate(() => window.app.events.slice(0, 4))).toEqual([
-    'start',
-    'beat 1',
+    'stopped',
+    'starting',
     '1.1',
     '2.2',
   ]);
   await page.evaluate(() =>
     window.app.render({ tempo: 120, beatsPerMeasure: 1, subdivision: 1 })
   );
-  await page.waitForFunction(
-    () => window.app.controls.beat === 1 && window.app.controls.subBeat === 1
-  );
+  await page.waitForFunction(() => window.app.events.at(-1) === '1.1');
   await page.close();
 });
 
 test('keeps the fractional beat when changing tempo during playback', async () => {
   const page = await offlinePage(1);
   await page.evaluate(() => window.app.render({ tempo: 120, subdivision: 1 }));
-  await page.waitForFunction(() => window.app.controls.subdivision === 1);
+  await page.waitForFunction(
+    () => document.querySelector('output')?.dataset.division === '1'
+  );
   await page.getByText('Start').click();
   await page.evaluate(async () => {
     const paused = window.offline.suspend(0.25);
@@ -217,5 +223,123 @@ test('keeps the fractional beat when changing tempo during playback', async () =
     return Math.abs(next / 48000 - expected);
   });
   expect(error).toBeLessThan(0.001);
+  await page.close();
+});
+
+test('does not replay a click tail during a 20 to 400 BPM speedup', async () => {
+  const page = await offlinePage(1);
+  await page.evaluate(() => window.app.render({ tempo: 20 }));
+  await page.getByText('20', { exact: true }).waitFor();
+  await page.getByText('Start').click();
+  await page.evaluate(async () => {
+    const paused = window.offline.suspend(0.1);
+    window.rendered = window.offline.startRendering();
+    await paused;
+    window.app.render({ tempo: 400 });
+  });
+  await page.getByText('400').waitFor();
+  const next = await page.evaluate(async () => {
+    const now = window.offline.currentTime;
+    await OfflineAudioContext.prototype.resume.call(window.offline);
+    const samples = (await window.rendered).getChannelData(0);
+    const actual =
+      samples.findIndex((v, i) => i > 1440 && Math.abs(v) > 0.01) / 48000;
+    return { actual, expected: now + (1 - now / 3) * 0.15 };
+  });
+  expect(Math.abs(next.actual - next.expected)).toBeLessThan(2 / 48000);
+  await page.close();
+});
+
+test.each([44100, 48000, 96000])(
+  'renders the fastest pattern at %i Hz without clipping or overlapping pulses',
+  async rate => {
+    const page = await offlinePage(3, rate);
+    await page.evaluate(() =>
+      window.app.render({
+        tempo: 400,
+        beatsPerMeasure: 1,
+        subdivision: 4,
+        accent: false,
+        volume: 0.5,
+      })
+    );
+    await page.getByText('400').waitFor();
+    await page.getByText('Start').click();
+    const result = await page.evaluate(async () => {
+      const audio = await window.offline.startRendering();
+      const samples = audio.getChannelData(0);
+      const period = (audio.sampleRate * 60) / 400 / 4;
+      return Array.from({ length: 80 }, (_, i) => {
+        const sound = samples.slice(
+          Math.round(i * period),
+          Math.round((i + 1) * period)
+        );
+        return {
+          peak: Math.max(...sound),
+          zero: sound.findIndex((v, i) => i > 0 && v <= 0),
+          last: sound.findLastIndex(v => Math.abs(v) > 0.001),
+        };
+      });
+    });
+    result.forEach(({ peak, zero, last }, i) => {
+      expect(peak).toBeCloseTo(i % 4 === 0 ? 0.465 : 0.232, 1);
+      expect(Math.abs(zero - rate / 880)).toBeLessThan(2);
+      expect(last).toBeLessThan(0.03 * rate);
+    });
+    await page.close();
+  }
+);
+
+test('volume zero silences all pulses without stopping the clock', async () => {
+  const page = await offlinePage(4);
+  await page.evaluate(() =>
+    window.app.render({ tempo: 20, beatsPerMeasure: 16, volume: 0 })
+  );
+  await page.getByText('20', { exact: true }).waitFor();
+  await page.getByText('Start').click();
+  await page.getByText('Stop').waitFor();
+  expect(
+    await page.evaluate(async () => {
+      const samples = (await window.offline.startRendering()).getChannelData(0);
+      return samples.every(s => s === 0);
+    })
+  ).toBe(true);
+  await page.close();
+});
+
+test('waits for queued audio before applying a faster visual tempo', async () => {
+  const page = await offlinePage(2);
+  await page.evaluate(() => {
+    window.app.render({ tempo: 120, subdivision: 1 });
+    Object.assign(window.offline, {
+      getOutputTimestamp: () => ({
+        contextTime: Math.max(0, window.offline.currentTime - 0.2),
+      }),
+    });
+  });
+  await page.waitForFunction(
+    () => document.querySelector('output')?.dataset.division === '1'
+  );
+  await page.getByText('Start').click();
+  await page.getByText('Stop').waitFor();
+  await page.evaluate(async () => {
+    const paused = window.offline.suspend(0.75);
+    void window.offline.startRendering();
+    await paused;
+  });
+  await page.waitForFunction(() => window.app.events.includes('2.1'));
+  await page.getByText('120').click();
+  await page.getByText('200').waitFor();
+  await page.evaluate(async () => {
+    const paused = window.offline.suspend(1.15);
+    await OfflineAudioContext.prototype.resume.call(window.offline);
+    await paused;
+  });
+  await page.waitForFunction(() => window.app.events.includes('3.1'));
+  expect(await page.evaluate(() => window.app.events.slice(-3))).toEqual([
+    '1.1',
+    '2.1',
+    '3.1',
+  ]);
   await page.close();
 });

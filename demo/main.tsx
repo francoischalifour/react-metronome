@@ -8,11 +8,14 @@ function App() {
   const [beats, setBeats] = useState(4);
   const [division, setDivision] = useState(1);
   const taps = useRef<number[]>([]);
-  const { playing, starting, error, beat, subBeat, toggle } = useMetronome({
+  const { status, error, beat, subBeat, start, stop } = useMetronome({
     tempo,
     beatsPerMeasure: beats,
     subdivision: division,
   });
+
+  const playing = status === 'playing';
+  const starting = status === 'starting';
 
   function tap() {
     const now = performance.now();
@@ -127,7 +130,7 @@ function App() {
         </label>
       </div>
       <div className="row actions">
-        <button className="play" onClick={toggle}>
+        <button className="play" onClick={playing || starting ? stop : start}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
             <path
               d={playing || starting ? 'M1 1h14v14H1z' : 'M2 0L16 8L2 16Z'}

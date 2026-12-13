@@ -24,11 +24,13 @@ import { useMetronome } from 'react-metronome';
 
 export function Practice() {
   const [tempo, setTempo] = useState(120);
-  const { beat, playing, starting, toggle, error } = useMetronome({
+  const { beat, status, start, stop, error } = useMetronome({
     tempo,
     beatsPerMeasure: 5,
     subdivision: 3,
   });
+
+  const active = status === 'playing' || status === 'starting';
 
   return (
     <>
@@ -42,8 +44,8 @@ export function Practice() {
           onChange={event => setTempo(event.target.valueAsNumber)}
         />
       </label>
-      <button onClick={toggle}>
-        {starting ? 'Cancel' : playing ? 'Stop' : 'Play'}
+      <button onClick={active ? stop : start}>
+        {status === 'starting' ? 'Cancel' : active ? 'Stop' : 'Play'}
       </button>
       <span>{beat} / 5</span>
       {error && <p role="alert">{error.message}</p>}
@@ -52,38 +54,75 @@ export function Practice() {
 }
 ```
 
-Call `start()` or `toggle()` from a user gesture so the browser can unlock audio. The hook creates an audio context on demand and closes it on stop or unmount. Server rendering needs no browser globals. In a React Server Components app, put the hook in a client component.
+Call `start()` from a user gesture so the browser can unlock audio. The hook creates an audio context on demand and closes it on stop or unmount. Server rendering needs no browser globals. In a React Server Components app, put the hook in a client component.
 
-### Options
+## Options
 
-| Option                 | Default | Meaning                                                                         |
-| ---------------------- | ------- | ------------------------------------------------------------------------------- |
-| `tempo`                | 120     | Beats per minute, 20–400, including decimals                                    |
-| `beatsPerMeasure`      | 4       | Whole number of beats per bar, 1–16                                             |
-| `subdivision`          | 1       | Pulses per beat, 1 (quarter notes), 2 (eighths), 3 (triplets) or 4 (sixteenths) |
-| `beatFrequency`        | 880     | Pitch of the first beat in Hz, 20–10,000                                        |
-| `subdivisionFrequency` | 440     | Pitch of other beats and subdivisions in Hz, 20–10,000                          |
-| `beatVolume`           | 1       | Gain on every main beat, 0–1                                                    |
-| `subdivisionVolume`    | 0.5     | Gain between beats, 0–1                                                         |
-| `autoplay`             | false   | Attempt to start on mount. Browser policy may block this.                       |
+Pass an optional `MetronomeOptions` object to `useMetronome`. Change any option during playback. Numeric values outside the ranges below throw a `RangeError` during render.
 
-Invalid numeric settings throw `RangeError` during render. Pass updated settings to change the pattern while keeping the current fractional beat. Set both frequencies equal for an unaccented bar.
+### tempo
 
-### Controls and callbacks
+> `number` | defaults to `120`
 
-The hook returns the current numeric settings and these controls.
+The tempo in [beats per minute](https://en.wikipedia.org/wiki/Tempo#Beats_per_minute) (BPM). Accepts values from `20` to `400`, including decimals.
 
-- `start()` requests playback. `starting` stays true while audio unlocks. A failed request or three-second timeout sets `error`. Starting again clears it.
-- `stop()` cancels startup or stops playback and resets the counters. `toggle()` switches between starting and stopping.
-- `playing` indicates active playback. `beat` and `subBeat` count from one within the bar and beat respectively. Both are zero before the first pulse and after stopping.
+At `120` BPM, each beat lasts half a second. Adding subdivisions keeps the beat at the same speed.
 
-Pass `onStart`, `onStop`, `onTick` (main beats) or `onSubtick` (every pulse, including main beats) to receive a `MetronomeState` snapshot. The hook also exports its types as `MetronomeOptions` and `MetronomeControls`.
+### beatsPerMeasure
 
-Web Audio repeats one mono bar at 24 kHz. A 4-beat bar at 120 BPM takes 192 KB of sample data. Editing the settings replaces the bar. The UI reads the audio clock and skips missed notifications after a stall. Use callbacks for visual feedback only. Background tabs can throttle callbacks, devices can suspend audio, and output latency varies.
+> `number` | defaults to `4`
 
-### Render prop compatibility
+The number of beats in a measure, from `1` to `16` (whole numbers only). The beat counter returns to `1` at the start of each measure.
 
-The default export and named `Metronome` component accept the same options and a `render` function. It receives the hook controls plus `onPlay` (toggle), `onTempoChange` and its alias `onBpmChange`. The tempo handlers also accept numeric strings from range inputs. This version requires hooks and ships ESM and CommonJS with TypeScript declarations. The old UMD bundle is no longer built.
+If you count quarter notes, a value of `5` gives you a [time signature](https://en.wikipedia.org/wiki/Time_signature) of 5/4. To practice 6/8 in two, set `beatsPerMeasure` to `2` and `subdivision` to `3`. Each beat then represents a dotted quarter note.
+
+### subdivision
+
+> `number` | defaults to `1`
+
+The number of evenly spaced clicks per beat, including the click on the beat itself. The notation below assumes a quarter-note beat.
+
+| Value | Description          |                                                                                                                                             |
+| ----- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `1`   | Quarter notes        | <img src="https://user-images.githubusercontent.com/6137112/33534626-a8edf734-d876-11e7-841a-cd9a7b339303.png" alt="Quarter" height="24">   |
+| `2`   | Eighth notes         | <img src="https://user-images.githubusercontent.com/6137112/33534624-a8bb266a-d876-11e7-9195-2e0a7cce1cff.png" alt="Eighth" height="24">    |
+| `3`   | Eighth-note triplets | <img src="https://user-images.githubusercontent.com/6137112/33534625-a8d52baa-d876-11e7-9a15-745682939888.png" alt="Triplet" height="24">   |
+| `4`   | Sixteenth notes      | <img src="https://user-images.githubusercontent.com/6137112/33534627-a91dd5da-d876-11e7-8916-2bee2ce368d8.png" alt="Sixteenth" height="24"> |
+
+At `120` BPM with `subdivision: 3`, you hear six clicks per second. The first click of each group marks the beat.
+
+### accent
+
+> `boolean` | defaults to `true`
+
+Play a higher pitch on the first beat of each measure (880 Hz instead of 440 Hz). Set this to `false` for an even pitch across the bar. The beat counter still wraps at the start of each measure.
+
+### volume
+
+> `number` | defaults to `1`
+
+The [gain](https://developer.mozilla.org/en-US/docs/Web/API/GainNode/gain) of the metronome, from `0` (silent) to `1` (full amplitude). Clicks between beats use half the amplitude of the main beats. Set `volume` to `0` to practice with the visual pulse alone.
+
+## Return value
+
+The hook returns the current position and two stable functions.
+
+| Property  | Type                                              | Description                                                                       |
+| --------- | ------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `status`  | `'stopped' \| 'starting' \| 'playing' \| 'error'` | Playback state. Use `starting` to show a cancel button while audio unlocks.       |
+| `beat`    | `number`                                          | Current beat in the measure, starting at `1`.                                     |
+| `subBeat` | `number`                                          | Current click within the beat, starting at `1`.                                   |
+| `start`   | `() => void`                                      | Start on beat one. Calling again while starting or playing has no effect.         |
+| `stop`    | `() => void`                                      | Cancel startup or stop playback and reset both counters.                          |
+| `error`   | `Error \| null`                                   | Audio startup failure, including a three-second timeout. Call `start()` to retry. |
+
+Both counters are `0` outside playback. Keep settings in your component and pass them to the hook on each render.
+
+## Timing
+
+The interval between clicks is `60 / tempo / subdivision` seconds. Web Audio loops one measure at the audio context's sample rate. The loop rate compensates for rounding its length to whole samples. Changing tempo preserves the fraction of the current beat already played.
+
+The display uses the browser's [output timestamp](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/getOutputTimestamp) when available and falls back to the audio clock. React can skip visual pulses after a stall. Schedule other audio independently of React renders. Device latency, clock accuracy and browser suspension affect physical playback.
 
 ## Development
 
