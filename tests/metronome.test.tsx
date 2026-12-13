@@ -17,9 +17,9 @@ function Server(options: MetronomeOptions) {
 test('renders on the server without audio and validates settings', () => {
   expect(renderToString(<Server />)).toBe('<b>stopped</b>');
   for (const options of [
-    { tempo: NaN },
-    { tempo: 0 },
-    { beatsPerMeasure: 2.5 },
+    { bpm: NaN },
+    { bpm: 0 },
+    { beatsPerBar: 2.5 },
     { subdivision: 5 },
     { volume: 1.1 },
   ]) {
@@ -73,31 +73,52 @@ async function offlinePage(seconds: number, rate = 48000) {
   return page;
 }
 
-test('renders five triplet beats per bar across the loop boundary', async () => {
-  const page = await offlinePage(3);
-  await page.getByText('Start').click();
-  const clicks = await page.evaluate(async () => {
-    const { offline } = window;
-    const samples = (await offline.startRendering()).getChannelData(0);
-    return Array.from({ length: 18 }, (_, i) => {
-      const frame = i * 8000;
-      const sound = samples.slice(frame, frame + 8000);
-      return {
-        peak: Math.max(...sound),
-        firstZero: sound.findIndex((v, i) => i > 0 && v <= 0),
-        start: sound.findIndex(n => n > 0.01),
-        end: sound.findLastIndex(n => n > 0.01),
-      };
+test.each([
+  { beatsPerBar: 5, subdivision: 3 },
+  { beatsPerBar: 2, subdivision: 3 },
+  { beatsPerBar: 3, subdivision: 2 },
+])(
+  'keeps a 120 BPM pulse with $beatsPerBar beats per bar and $subdivision clicks per beat',
+  async ({ beatsPerBar, subdivision }) => {
+    const page = await offlinePage(3);
+    await page.evaluate(options => window.app.render(options), {
+      bpm: 120,
+      beatsPerBar,
+      subdivision,
     });
-  });
-  expect(clicks.map(c => c.start)).toEqual(Array(18).fill(1));
-  clicks.forEach(({ peak, end, firstZero }, i) => {
-    expect(firstZero).toBe(Math.ceil(48000 / (2 * (i % 15 === 0 ? 880 : 440))));
-    expect(peak).toBeCloseTo(i % 3 === 0 ? 0.95 : 0.465, 1);
-    expect(end).toBeLessThan(1440);
-  });
-  await page.close();
-});
+    await page
+      .locator(
+        `output[data-division="${subdivision}"][data-beats="${beatsPerBar}"]`
+      )
+      .waitFor();
+    await page.getByText('Start').click();
+    const clicks = await page.evaluate(async clicksPerBeat => {
+      const { offline } = window;
+      const samples = (await offline.startRendering()).getChannelData(0);
+      const framesPerClick = 24000 / clicksPerBeat;
+      return Array.from({ length: 6 * clicksPerBeat }, (_, i) => {
+        const frame = i * framesPerClick;
+        const sound = samples.slice(frame, frame + framesPerClick);
+        return {
+          peak: Math.max(...sound),
+          firstZero: sound.findIndex((v, i) => i > 0 && v <= 0),
+          start: sound.findIndex(n => n > 0.01),
+          end: sound.findLastIndex(n => n > 0.01),
+        };
+      });
+    }, subdivision);
+    const clicksPerBar = beatsPerBar * subdivision;
+    expect(clicks.map(c => c.start)).toEqual(Array(6 * subdivision).fill(1));
+    clicks.forEach(({ peak, end, firstZero }, i) => {
+      expect(firstZero).toBe(
+        Math.ceil(48000 / (2 * (i % clicksPerBar === 0 ? 880 : 440)))
+      );
+      expect(peak).toBeCloseTo(i % subdivision === 0 ? 0.95 : 0.465, 1);
+      expect(end).toBeLessThan(1440);
+    });
+    await page.close();
+  }
+);
 
 test('plays, changes tempo live, stops and restarts on beat one', async () => {
   const page = await browser.newPage();
@@ -177,7 +198,7 @@ test('ignores a stale resume rejection after cancellation', async () => {
 test('keeps fractional tempo within a millisecond over two minutes', async () => {
   const page = await offlinePage(120);
   await page.evaluate(() =>
-    window.app.render({ tempo: 137.5, beatsPerMeasure: 7, subdivision: 4 })
+    window.app.render({ bpm: 137.5, beatsPerBar: 7, subdivision: 4 })
   );
   await page.getByText('137.5').waitFor();
   await page.getByText('Start').click();
@@ -217,7 +238,7 @@ test('recovers the current position after a stall without replaying missed pulse
     '2.2',
   ]);
   await page.evaluate(() =>
-    window.app.render({ tempo: 120, beatsPerMeasure: 1, subdivision: 1 })
+    window.app.render({ bpm: 120, beatsPerBar: 1, subdivision: 1 })
   );
   await page.waitForFunction(() => window.app.events.at(-1) === '1.1');
   await page.close();
@@ -225,7 +246,7 @@ test('recovers the current position after a stall without replaying missed pulse
 
 test('keeps the fractional beat when changing tempo during playback', async () => {
   const page = await offlinePage(1);
-  await page.evaluate(() => window.app.render({ tempo: 120, subdivision: 1 }));
+  await page.evaluate(() => window.app.render({ bpm: 120, subdivision: 1 }));
   await page.waitForFunction(
     () => document.querySelector('output')?.dataset.division === '1'
   );
@@ -251,14 +272,14 @@ test('keeps the fractional beat when changing tempo during playback', async () =
 
 test('does not replay a click tail during a 20 to 400 BPM speedup', async () => {
   const page = await offlinePage(1);
-  await page.evaluate(() => window.app.render({ tempo: 20 }));
+  await page.evaluate(() => window.app.render({ bpm: 20 }));
   await page.getByText('20', { exact: true }).waitFor();
   await page.getByText('Start').click();
   await page.evaluate(async () => {
     const paused = window.offline.suspend(0.1);
     window.rendered = window.offline.startRendering();
     await paused;
-    window.app.render({ tempo: 400 });
+    window.app.render({ bpm: 400 });
   });
   await page.getByText('400').waitFor();
   const next = await page.evaluate(async () => {
@@ -279,8 +300,8 @@ test.each([44100, 48000, 96000])(
     const page = await offlinePage(3, rate);
     await page.evaluate(() =>
       window.app.render({
-        tempo: 400,
-        beatsPerMeasure: 1,
+        bpm: 400,
+        beatsPerBar: 1,
         subdivision: 4,
         accent: false,
         volume: 0.5,
@@ -316,7 +337,7 @@ test.each([44100, 48000, 96000])(
 test('volume zero silences all pulses without stopping the clock', async () => {
   const page = await offlinePage(4);
   await page.evaluate(() =>
-    window.app.render({ tempo: 20, beatsPerMeasure: 16, volume: 0 })
+    window.app.render({ bpm: 20, beatsPerBar: 16, volume: 0 })
   );
   await page.getByText('20', { exact: true }).waitFor();
   await page.getByText('Start').click();
@@ -333,7 +354,7 @@ test('volume zero silences all pulses without stopping the clock', async () => {
 test('waits for queued audio before applying a faster visual tempo', async () => {
   const page = await offlinePage(2);
   await page.evaluate(() => {
-    window.app.render({ tempo: 120, subdivision: 1 });
+    window.app.render({ bpm: 120, subdivision: 1 });
     Object.assign(window.offline, {
       getOutputTimestamp: () => ({
         contextTime: Math.max(0, window.offline.currentTime - 0.2),
@@ -367,7 +388,7 @@ test('waits for queued audio before applying a faster visual tempo', async () =>
   await page.close();
 });
 
-async function openPlayground(page: Page) {
+async function openApp(page: Page) {
   await page.setContent(
     '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div>'
   );
@@ -381,10 +402,10 @@ async function openPlayground(page: Page) {
   await page.getByRole('button', { name: 'Play' }).waitFor();
 }
 
-test('playground shortcuts respect focus, native controls and the shortcut preference', async () => {
+test('app shortcuts respect focus, native controls and the shortcut preference', async () => {
   const page = await browser.newPage();
   page.setDefaultTimeout(1500);
-  await openPlayground(page);
+  await openApp(page);
   const tempo = page.getByRole('slider', { name: /Tempo/ });
   await page.keyboard.press('Shift+ArrowUp');
   await page.keyboard.press('ArrowDown');
@@ -440,7 +461,7 @@ test('playground shortcuts respect focus, native controls and the shortcut prefe
 
 test('tempo buttons step by ten with Shift or Command and stop at the limits', async () => {
   const page = await browser.newPage();
-  await openPlayground(page);
+  await openApp(page);
   const tempo = page.getByRole('slider', { name: /Tempo/ });
   const plus = page.getByRole('button', { name: 'Increase tempo' });
   const minus = page.getByRole('button', { name: 'Decrease tempo' });
@@ -462,7 +483,7 @@ test('tempo buttons step by ten with Shift or Command and stop at the limits', a
 
 test('turning the rim and dragging the readout adjust tempo without jumping', async () => {
   const page = await browser.newPage();
-  await openPlayground(page);
+  await openApp(page);
   const tempo = page.getByRole('slider', { name: /Tempo/ });
   const box = await tempo.boundingBox();
   if (!box) throw new Error('Missing tempo dial');
@@ -493,7 +514,7 @@ test('the instrument fills the phone above the shortcuts and GitHub footer', asy
     hasTouch: true,
     viewport: { width: 393, height: 852 },
   });
-  await openPlayground(page);
+  await openApp(page);
   const footer = page.getByRole('contentinfo');
   const frame = await page.getByRole('main').boundingBox();
   const bar = await footer.boundingBox();
@@ -515,7 +536,7 @@ test('touch playback and settings survive rotation on a small phone', async () =
     hasTouch: true,
     viewport: { width: 320, height: 568 },
   });
-  await openPlayground(page);
+  await openApp(page);
   const subdivision = page.getByRole('combobox', { name: 'Subdivision' });
   expect(
     await subdivision.evaluate(el => getComputedStyle(el).appearance)

@@ -9,16 +9,16 @@ import { TempoControls, clampTempo } from './TempoControls';
 import { useTapTempo } from './useTapTempo';
 
 function App() {
-  const [tempo, setTempo] = useState(120);
-  const [beats, setBeats] = useState(4);
-  const [division, setDivision] = useState(1);
+  const [bpm, setBpm] = useState(120);
+  const [beatsPerBar, setBeatsPerBar] = useState(4);
+  const [subdivision, setSubdivision] = useState(1);
   const [volume, setVolume] = useState(70);
   const [accent, setAccent] = useState(true);
   const [message, setMessage] = useState('');
   const { status, error, beat, subBeat, start, stop } = useMetronome({
-    tempo,
-    beatsPerMeasure: beats,
-    subdivision: division,
+    bpm,
+    beatsPerBar,
+    subdivision,
     volume: volume / 100,
     accent,
   });
@@ -28,12 +28,12 @@ function App() {
 
   function changeTempo(value: number) {
     const next = clampTempo(value);
-    setTempo(next);
+    setBpm(next);
     setMessage(`${next} beats per minute`);
   }
 
   function adjust(delta: number) {
-    changeTempo(tempo + delta);
+    changeTempo(bpm + delta);
   }
 
   return (
@@ -41,8 +41,8 @@ function App() {
       <main>
         <h1 className="sr-only">React Metronome</h1>
         <Display
-          beats={beats}
-          division={division}
+          beatsPerBar={beatsPerBar}
+          subdivision={subdivision}
           beat={beat}
           subBeat={subBeat}
           status={status}
@@ -51,19 +51,23 @@ function App() {
         />
         <output className="sr-only">{message}</output>
         <TempoControls
-          tempo={tempo}
+          bpm={bpm}
           adjust={adjust}
           onChange={value => {
             setMessage('');
-            setTempo(value);
+            setBpm(value);
           }}
         />
         <div className="settings">
-          <RhythmSelect setting="beats" value={beats} onChange={setBeats} />
+          <RhythmSelect
+            setting="beats"
+            value={beatsPerBar}
+            onChange={setBeatsPerBar}
+          />
           <RhythmSelect
             setting="subdivision"
-            value={division}
-            onChange={setDivision}
+            value={subdivision}
+            onChange={setSubdivision}
           />
           <button
             className="accent"

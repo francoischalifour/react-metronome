@@ -16,29 +16,29 @@
 
 The hook accepts an optional `MetronomeOptions` object. You can change any option during playback. Invalid numeric values throw a `RangeError` during render.
 
-### tempo
+### bpm
 
 > `number` | defaults to `120`
 
-Beats per minute, from `20` to `400`. Decimals are allowed.
+The pulse in beats per minute, from `20` to `400`. Decimals are allowed.
 
-### beatsPerMeasure
+### beatsPerBar
 
 > `number` | defaults to `4`
 
-Beats per measure, from `1` to `16` (whole numbers only).
+Number of beats in each bar. Accepts integers from `1` to `16`.
 
 ### subdivision
 
 > `number` | defaults to `1`
 
-Evenly spaced clicks per beat, from `1` to `4` (whole numbers only). Subdivisions leave the tempo unchanged.
+Number of evenly spaced clicks per beat, including the click on the beat. Accepts integers from `1` to `4`. Changing this count leaves the pulse unchanged.
 
 ### accent
 
 > `boolean` | defaults to `true`
 
-Raise the pitch of the first beat of each measure from 440 Hz to 880 Hz.
+Raise the pitch of the downbeat (beat one of each bar) from 440 Hz to 880 Hz.
 
 ### volume
 
@@ -51,13 +51,13 @@ Gain from `0` (silent) to `1` (full amplitude). Clicks between beats play at hal
 | Property  | Description                                                  |
 | --------- | ------------------------------------------------------------ |
 | `status`  | `'stopped'`, `'starting'`, `'playing'`, or `'error'`.        |
-| `beat`    | Beat in the measure, starting at `1`.                        |
+| `beat`    | Beat in the bar, starting at `1`.                            |
 | `subBeat` | Click within the beat, starting at `1`.                      |
 | `start()` | Start on beat one. Call from a user gesture to unlock audio. |
 | `stop()`  | Cancel startup or stop playback.                             |
 | `error`   | The startup `Error`, or `null`.                              |
 
-Both counters are `0` outside playback.
+Both counters are `0` outside playback. The `start()` and `stop()` functions keep the same identity across renders.
 
 ## License
 

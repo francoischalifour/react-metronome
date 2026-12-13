@@ -9,6 +9,13 @@ type Playback =
   | { status: 'playing'; beat: number; subBeat: number; error: null }
   | { status: 'error'; beat: 0; subBeat: 0; error: Error };
 
+type Metronome = Playback & {
+  /** Start on beat one. Call from a user gesture to enable audio. */
+  start: () => void;
+  /** Cancel startup or stop playback and reset both counters. */
+  stop: () => void;
+};
+
 const idle = { status: 'stopped', beat: 0, subBeat: 0, error: null } as const;
 
 function createPlayer(publish: (state: Playback) => void) {
@@ -85,19 +92,23 @@ function createPlayer(publish: (state: Playback) => void) {
 
 const useCommit = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
+/**
+ * Read the beat within the bar and the click within that beat. Both count from one
+ * while playing and are zero otherwise. Options can change during playback.
+ */
 export function useMetronome({
-  tempo = 120,
-  beatsPerMeasure = 4,
+  bpm = 120,
+  beatsPerBar = 4,
   subdivision = 1,
   accent = true,
   volume = 1,
-}: MetronomeOptions = {}) {
-  validate({ tempo, beatsPerMeasure, subdivision, accent, volume });
+}: MetronomeOptions = {}): Metronome {
+  validate({ bpm, beatsPerBar, subdivision, accent, volume });
   const [state, setState] = useState<Playback>(idle);
   const [player] = useState(() => createPlayer(setState));
   useCommit(() => {
-    player.configure({ tempo, beatsPerMeasure, subdivision, accent, volume });
-  }, [player, tempo, beatsPerMeasure, subdivision, accent, volume]);
+    player.configure({ bpm, beatsPerBar, subdivision, accent, volume });
+  }, [player, bpm, beatsPerBar, subdivision, accent, volume]);
   useCommit(() => () => player.dispose(), [player]);
   return { ...state, start: player.start, stop: player.stop };
 }

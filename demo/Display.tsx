@@ -1,8 +1,8 @@
 import type { useMetronome } from '../src/index';
 
 interface DisplayProps {
-  beats: number;
-  division: number;
+  beatsPerBar: number;
+  subdivision: number;
   beat: number;
   subBeat: number;
   status: ReturnType<typeof useMetronome>['status'];
@@ -11,8 +11,8 @@ interface DisplayProps {
 }
 
 export function Display({
-  beats,
-  division,
+  beatsPerBar,
+  subdivision,
   beat,
   subBeat,
   status,
@@ -26,13 +26,13 @@ export function Display({
           {tapping ? 'Tap again' : status}
         </output>
         <span aria-live="off">
-          Beat {beat || '–'} / {beats}
+          Beat {beat || '–'} / {beatsPerBar}
         </span>
       </div>
       <div className={accent ? 'meter accented' : 'meter'} aria-hidden="true">
-        {Array.from({ length: beats }, (_, i) => (
+        {Array.from({ length: beatsPerBar }, (_, i) => (
           <div className="pulses" key={i}>
-            {Array.from({ length: division }, (_, j) => (
+            {Array.from({ length: subdivision }, (_, j) => (
               <i
                 key={j}
                 className={

@@ -8,8 +8,8 @@ export function clampTempo(value: number) {
   return Math.min(maxTempo, Math.max(minTempo, value));
 }
 
-function angleFor(tempo: number) {
-  return (tempo - minTempo) * degreesPerBpm - 135;
+function angleFor(bpm: number) {
+  return (bpm - minTempo) * degreesPerBpm - 135;
 }
 
 const scale = (
@@ -37,7 +37,7 @@ const scale = (
 );
 
 interface DialProps {
-  tempo: number;
+  bpm: number;
   onChange: (value: number) => void;
 }
 
@@ -45,20 +45,12 @@ interface TempoControlsProps extends DialProps {
   adjust: (delta: number) => void;
 }
 
-export function TempoControls({ tempo, onChange, adjust }: TempoControlsProps) {
+export function TempoControls({ bpm, onChange, adjust }: TempoControlsProps) {
   return (
     <section aria-label="Tempo">
-      <TempoButton
-        direction={-1}
-        disabled={tempo === minTempo}
-        adjust={adjust}
-      />
-      <TempoDial tempo={tempo} onChange={onChange} />
-      <TempoButton
-        direction={1}
-        disabled={tempo === maxTempo}
-        adjust={adjust}
-      />
+      <TempoButton direction={-1} disabled={bpm === minTempo} adjust={adjust} />
+      <TempoDial bpm={bpm} onChange={onChange} />
+      <TempoButton direction={1} disabled={bpm === maxTempo} adjust={adjust} />
     </section>
   );
 }
@@ -95,7 +87,7 @@ function TempoButton({
   );
 }
 
-function TempoDial({ tempo, onChange }: DialProps) {
+function TempoDial({ bpm, onChange }: DialProps) {
   const input = useRef<HTMLInputElement>(null);
   const drag = useRef<((x: number, y: number) => number) | null>(null);
   // Focus follows a drag so arrow keys keep working, but only keyboard focus shows a ring.
@@ -115,11 +107,11 @@ function TempoDial({ tempo, onChange }: DialProps) {
 
     // Scrub the readout in a straight line or turn the outer ring.
     if (Math.hypot(clientX - cx, clientY - cy) < rect.width * 0.3) {
-      drag.current = (x, y) => tempo + x - clientX + clientY - y;
+      drag.current = (x, y) => bpm + x - clientX + clientY - y;
       return;
     }
     let previous: number | undefined = Math.atan2(clientY - cy, clientX - cx);
-    let value = tempo;
+    let value = bpm;
     drag.current = (x, y) => {
       // Angle is unstable near the center. Resume on the other side without a jump.
       if (Math.hypot(x - cx, y - cy) < rect.width * 0.15) {
@@ -158,8 +150,8 @@ function TempoDial({ tempo, onChange }: DialProps) {
     >
       {scale}
       <div className="knob" aria-hidden="true">
-        <i style={{ transform: `rotate(${angleFor(tempo)}deg)` }} />
-        <strong>{tempo}</strong>
+        <i style={{ transform: `rotate(${angleFor(bpm)}deg)` }} />
+        <strong>{bpm}</strong>
         <span>BPM</span>
       </div>
       <input
@@ -168,8 +160,8 @@ function TempoDial({ tempo, onChange }: DialProps) {
         type="range"
         min={minTempo}
         max={maxTempo}
-        value={tempo}
-        aria-valuetext={`${tempo} BPM`}
+        value={bpm}
+        aria-valuetext={`${bpm} BPM`}
         onChange={event => onChange(event.target.valueAsNumber)}
         onBlur={() => setPointerFocus(false)}
       />

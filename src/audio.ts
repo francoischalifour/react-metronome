@@ -1,8 +1,13 @@
 export interface Rhythm {
-  tempo: number;
-  beatsPerMeasure: number;
+  /** Tempo in beats per minute, from 20 to 400. Defaults to 120. */
+  bpm: number;
+  /** Whole beats per bar, from 1 to 16. Defaults to 4. */
+  beatsPerBar: number;
+  /** Clicks per beat, from 1 to 4, including the beat itself. Defaults to 1. */
   subdivision: number;
+  /** Play a higher pitch on beat one of each bar. Defaults to true. */
   accent: boolean;
+  /** Linear gain from 0 (silent) to 1 (full volume). Defaults to 1. */
   volume: number;
 }
 
@@ -25,8 +30,8 @@ export function validate(rhythm: Rhythm) {
       );
     }
   }
-  range('tempo', 20, 400);
-  range('beatsPerMeasure', 1, 16, true);
+  range('bpm', 20, 400);
+  range('beatsPerBar', 1, 16, true);
   range('subdivision', 1, 4, true);
   range('volume', 0, 1);
 }
@@ -44,16 +49,16 @@ function click(sampleRate: number, hz: number, volume: number) {
   return samples;
 }
 
-function measure(context: AudioContext, rhythm: Rhythm, output: AudioNode) {
-  const { tempo, beatsPerMeasure, subdivision, accent } = rhythm;
-  const duration = (beatsPerMeasure * 60) / tempo;
+function createBar(context: AudioContext, rhythm: Rhythm, output: AudioNode) {
+  const { bpm, beatsPerBar, subdivision, accent } = rhythm;
+  const duration = (beatsPerBar * 60) / bpm;
   const rate = context.sampleRate;
   const buffer = context.createBuffer(1, Math.round(duration * rate), rate);
   const channel = buffer.getChannelData(0);
   const beat = click(rate, 440, 1);
   const downbeat = accent ? click(rate, 880, 1) : beat;
   const offbeat = subdivision > 1 ? click(rate, 440, 0.5) : beat;
-  const count = beatsPerMeasure * subdivision;
+  const count = beatsPerBar * subdivision;
   function frame(index: number) {
     return Math.round((index * channel.length) / count);
   }
@@ -88,7 +93,7 @@ export function play(
   output.gain.value = initial.volume;
   output.connect(context.destination);
   let rhythm = initial;
-  let source = measure(context, rhythm, output);
+  let source = createBar(context, rhythm, output);
   let origin = context.currentTime;
   let changedAt = origin;
   let last = -1;
@@ -99,8 +104,8 @@ export function play(
     // The device may still be playing an earlier frame than the renderer.
     const time =
       context.getOutputTimestamp?.().contextTime ?? context.currentTime;
-    const { tempo, subdivision, beatsPerMeasure } = rhythm;
-    const rate = (tempo * subdivision) / 60;
+    const { bpm, subdivision, beatsPerBar } = rhythm;
+    const rate = (bpm * subdivision) / 60;
     const position = (time - origin) * rate;
     const index = Math.floor(position);
     // Never extrapolate a newly edited tempo backwards into queued audio.
@@ -115,7 +120,7 @@ export function play(
     if (index > last) {
       last = index;
       pulse(
-        (Math.floor(index / subdivision) % beatsPerMeasure) + 1,
+        (Math.floor(index / subdivision) % beatsPerBar) + 1,
         (index % subdivision) + 1
       );
     }
@@ -128,33 +133,33 @@ export function play(
         output.gain.setTargetAtTime(next.volume, context.currentTime, 0.003);
       }
       if (
-        next.tempo === rhythm.tempo &&
+        next.bpm === rhythm.bpm &&
         next.subdivision === rhythm.subdivision &&
-        next.beatsPerMeasure === rhythm.beatsPerMeasure &&
+        next.beatsPerBar === rhythm.beatsPerBar &&
         next.accent === rhythm.accent
       ) {
         rhythm = next;
         return;
       }
-      const replacement = measure(context, next, output);
+      const replacement = createBar(context, next, output);
       const now = context.currentTime;
-      const beats = ((now - origin) * rhythm.tempo) / 60;
-      const previousPeriod = 60 / rhythm.tempo / rhythm.subdivision;
+      const beats = ((now - origin) * rhythm.bpm) / 60;
+      const previousPeriod = 60 / rhythm.bpm / rhythm.subdivision;
       const elapsed = ((beats * rhythm.subdivision) % 1) * previousPeriod;
       // Preserve the fractional beat. Start on a whole pulse so a speedup
       // cannot play the tail of a click that has already finished.
       const position = beats * next.subdivision;
       const index = Math.floor(position) + 1;
       const when =
-        now + ((index - position) * 60) / next.tempo / next.subdivision;
+        now + ((index - position) * 60) / next.bpm / next.subdivision;
       replacement.start(when, index);
       source.stop(Math.min(when, now + Math.max(0, clickDuration - elapsed)));
       source = replacement;
-      origin = now - (beats * 60) / next.tempo;
+      origin = now - (beats * 60) / next.bpm;
       changedAt = now;
       if (
         next.subdivision !== rhythm.subdivision ||
-        next.beatsPerMeasure !== rhythm.beatsPerMeasure
+        next.beatsPerBar !== rhythm.beatsPerBar
       ) {
         last = -1;
       }

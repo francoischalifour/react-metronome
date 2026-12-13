@@ -25,10 +25,13 @@ function App(options: MetronomeOptions) {
             ? 'Stop'
             : 'Start'}
       </button>
-      <button onClick={() => render({ ...options, tempo: 200 })}>
-        {options.tempo}
+      <button onClick={() => render({ ...options, bpm: 200 })}>
+        {options.bpm}
       </button>
-      <output data-division={options.subdivision}>
+      <output
+        data-beats={options.beatsPerBar}
+        data-division={options.subdivision}
+      >
         {beat}.{subBeat}
       </output>
       <span>{error?.message}</span>
@@ -36,7 +39,7 @@ function App(options: MetronomeOptions) {
   );
 }
 
-const initialOptions = { beatsPerMeasure: 5, subdivision: 3, tempo: 120 };
+const initialOptions = { beatsPerBar: 5, subdivision: 3, bpm: 120 };
 
 function render(
   options: MetronomeOptions = initialOptions,
