@@ -92,6 +92,7 @@ export const Practice = memo(function Practice(
   const modes = [
     {
       name: 'Gaps',
+      description: 'The click drops out for a few bars. Keep time.',
       active: gap,
       toggle: () => {
         if (!gap)
@@ -102,6 +103,7 @@ export const Practice = memo(function Practice(
     },
     {
       name: 'Tempo',
+      description: 'Speeds up step by step to your target.',
       active: ramp,
       toggle: () => {
         if (!ramp)
@@ -122,22 +124,133 @@ export const Practice = memo(function Practice(
     },
     {
       name: 'Random',
+      description: 'Skips clicks at random. Stay steady.',
       active: random,
       toggle: () =>
         onTraining({ ...training, omitProbability: random ? undefined : 0.25 }),
     },
   ];
   function summary() {
-    const active = modes.filter(mode => mode.active);
-    if (active.length > 1) return active.length + ' modes';
-    if (active[0]) return active[0].name;
+    const [first, second, ...more] = modes
+      .filter(mode => mode.active)
+      .map(mode => mode.name);
+    if (more.length) return `${first} + ${more.length + 1} more`;
+    if (second) return `${first} + ${second}`;
+    if (first) return first;
     if (polyrhythm) return polyrhythm + ':' + beats.length;
     if (typeof timeSignature !== 'string')
       return timeSignature.length + ' bars';
     if (swing === 2 / 3) return 'Shuffle';
     if (swing && swing > 0.5) return 'Swing';
-    return 'Steady';
+    return undefined;
   }
+  const mode = summary();
+  const drills = (
+    <>
+      <fieldset>
+        <legend>Modes</legend>
+        <div className="modes">
+          {modes.map(({ name, active, toggle }) => (
+            <label key={name}>
+              <input
+                className="sr-only"
+                type="checkbox"
+                checked={!!active}
+                onChange={toggle}
+              />
+              {name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <ul className="mode-notes">
+        {modes.map(({ name, description }) => (
+          <li key={name}>
+            <strong>{name}</strong> {description}
+          </li>
+        ))}
+      </ul>
+      {gap && (
+        <div>
+          <h3>Gaps</h3>
+          <div className="practice-settings">
+            <Setting
+              label="Play bars"
+              options={bars}
+              value={gap.playBars}
+              onChange={playBars => onTraining({ ...gap, playBars })}
+            />
+            <Setting
+              label="Silent bars"
+              options={bars}
+              value={gap.silentBars}
+              onChange={silentBars => onTraining({ ...gap, silentBars })}
+            />
+          </div>
+          {!ramp && <p>Keep time until the click returns.</p>}
+        </div>
+      )}
+      {ramp && (
+        <div>
+          <h3>Tempo</h3>
+          <div className="practice-settings">
+            <Setting
+              label="Step (BPM)"
+              options={steps}
+              value={ramp.stepBpm}
+              onChange={stepBpm => onTraining({ ...ramp, stepBpm })}
+            />
+            <Setting
+              label="Every (bars)"
+              options={bars}
+              value={ramp.everyBars}
+              onChange={everyBars => onTraining({ ...ramp, everyBars })}
+            />
+          </div>
+          <label className="target">
+            Target · {ramp.targetBpm} BPM
+            <input
+              aria-label="Target BPM"
+              type="range"
+              min="30"
+              max="300"
+              value={ramp.targetBpm}
+              onChange={e =>
+                onTraining({ ...ramp, targetBpm: e.target.valueAsNumber })
+              }
+            />
+          </label>
+          <p>
+            {gap
+              ? 'Silent bars count toward each tempo step.'
+              : 'Stop to reset the tempo to ' + bpm + ' BPM.'}
+          </p>
+        </div>
+      )}
+      {random && (
+        <div>
+          <h3>Random</h3>
+          <label className="target">
+            Skip clicks · {Math.round(random * 100)}%
+            <input
+              type="range"
+              min="5"
+              max="95"
+              step="5"
+              aria-label="Skip clicks"
+              value={Math.round(random * 100)}
+              onChange={event =>
+                onTraining({
+                  ...training,
+                  omitProbability: event.target.valueAsNumber / 100,
+                })
+              }
+            />
+          </label>
+        </div>
+      )}
+    </>
+  );
   return (
     <div className="practice">
       <span id="practice-label">Practice</span>
@@ -147,7 +260,9 @@ export const Practice = memo(function Practice(
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
       >
-        <span id="practice-mode">{summary()}</span>
+        <span id="practice-mode" className={mode ? undefined : 'off'}>
+          {mode ?? 'Off'}
+        </span>
         <svg
           aria-hidden="true"
           width="14"
@@ -166,6 +281,7 @@ export const Practice = memo(function Practice(
           <button className="key accent">Done</button>
         </form>
         <PracticeTabs>
+          {drills}
           <>
             <div className="pattern">
               <span id="pattern-label">Pattern</span>
@@ -253,96 +369,6 @@ export const Practice = memo(function Practice(
               ))}
             </fieldset>
             <p>Tap a beat to cycle through regular, accented and silent.</p>
-            <fieldset>
-              <legend>Training</legend>
-              <div className="modes">
-                {modes.map(({ name, active, toggle }) => (
-                  <label key={name}>
-                    <input
-                      className="sr-only"
-                      type="checkbox"
-                      checked={!!active}
-                      onChange={toggle}
-                    />
-                    {name}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            {random && (
-              <label className="target">
-                Skip clicks · {Math.round(random * 100)}%
-                <input
-                  type="range"
-                  min="5"
-                  max="95"
-                  step="5"
-                  aria-label="Skip clicks"
-                  value={Math.round(random * 100)}
-                  onChange={event =>
-                    onTraining({
-                      ...training,
-                      omitProbability: event.target.valueAsNumber / 100,
-                    })
-                  }
-                />
-              </label>
-            )}
-            {gap && (
-              <>
-                <div className="practice-settings">
-                  <Setting
-                    label="Play bars"
-                    options={bars}
-                    value={gap.playBars}
-                    onChange={playBars => onTraining({ ...gap, playBars })}
-                  />
-                  <Setting
-                    label="Silent bars"
-                    options={bars}
-                    value={gap.silentBars}
-                    onChange={silentBars => onTraining({ ...gap, silentBars })}
-                  />
-                </div>
-                {!ramp && <p>Keep time until the click returns.</p>}
-              </>
-            )}
-            {ramp && (
-              <>
-                <div className="practice-settings">
-                  <Setting
-                    label="Step (BPM)"
-                    options={steps}
-                    value={ramp.stepBpm}
-                    onChange={stepBpm => onTraining({ ...ramp, stepBpm })}
-                  />
-                  <Setting
-                    label="Every (bars)"
-                    options={bars}
-                    value={ramp.everyBars}
-                    onChange={everyBars => onTraining({ ...ramp, everyBars })}
-                  />
-                </div>
-                <label className="target">
-                  Target · {ramp.targetBpm} BPM
-                  <input
-                    aria-label="Target BPM"
-                    type="range"
-                    min="30"
-                    max="300"
-                    value={ramp.targetBpm}
-                    onChange={e =>
-                      onTraining({ ...ramp, targetBpm: e.target.valueAsNumber })
-                    }
-                  />
-                </label>
-                <p>
-                  {gap
-                    ? 'Silent bars count toward each tempo step.'
-                    : 'Stop to reset the tempo to ' + bpm + ' BPM.'}
-                </p>
-              </>
-            )}
           </>
           <RhythmOptions {...session} />
           <Sessions {...session} />

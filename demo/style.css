@@ -473,7 +473,8 @@
   .settings label,
   .practice > span,
   .pattern > span,
-  .practice legend {
+  .practice legend,
+  .practice h3 {
     font: 600 12px/1.4 var(--mono);
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -667,6 +668,25 @@
     background: transparent;
     border-style: dashed;
     box-shadow: none;
+  }
+  .practice-trigger .off {
+    color: var(--legend);
+  }
+  .mode-notes {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--legend);
+    & strong {
+      font-weight: 600;
+      color: var(--ink);
+    }
+  }
+  .practice h3 {
+    margin: 24px 0 0;
   }
   .practice-trigger {
     width: 100%;
@@ -916,7 +936,7 @@
   .practice {
     & .practice-tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 4px;
       padding: 4px;
       background: linear-gradient(#d5d5d5, #e4e4e4);
