@@ -1,6 +1,7 @@
 import {
   createMetronome,
   type MetronomeOptions,
+  type Metronome,
   type MetronomeSnapshot,
 } from '@francoischalifour/metronome';
 import {
@@ -11,56 +12,39 @@ import {
   useState,
 } from 'react';
 
-export type { MetronomeOptions } from '@francoischalifour/metronome';
+export type { MetronomeOptions, MetronomeSnapshot };
+
+/** Live playback state and stable transport controls. */
+export type UseMetronomeResult = MetronomeSnapshot &
+  Pick<Metronome, 'start' | 'stop'>;
 
 const useCommit = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-export function useMetronome(options: MetronomeOptions = {}) {
+
+/** Follow the current pulse. Update options during playback and call start() from a user gesture. */
+export function useMetronome(
+  options: MetronomeOptions = {}
+): UseMetronomeResult {
   const mounted = useRef(false);
   const [state, setState] = useState<MetronomeSnapshot>();
   const [player] = useState(() => createMetronome(options, setState));
   const start = useCallback(() => {
     if (mounted.current) player.start();
   }, [player]);
-  const {
-    bpm,
-    beats,
-    subdivision,
-    swing,
-    timeSignature,
-    beatUnit,
-    alternateBeats,
-    crossBeats,
-    sound,
-    volume,
-    practice,
-  } = options;
   useCommit(() => {
-    player.configure({
-      bpm,
-      beats,
-      subdivision,
-      swing,
-      timeSignature,
-      beatUnit,
-      alternateBeats,
-      crossBeats,
-      sound,
-      volume,
-      practice,
-    });
+    player.configure(options);
   }, [
     player,
-    bpm,
-    beats,
-    subdivision,
-    swing,
-    timeSignature,
-    beatUnit,
-    alternateBeats,
-    crossBeats,
-    sound,
-    volume,
-    practice,
+    options.bpm,
+    options.beats,
+    options.subdivision,
+    options.swing,
+    options.timeSignature,
+    options.beatUnit,
+    options.alternateBeats,
+    options.crossBeats,
+    options.sound,
+    options.volume,
+    options.practice,
   ]);
   useCommit(() => {
     mounted.current = true;

@@ -1,16 +1,5 @@
 import { samePractice, type Rhythm } from './rhythm';
-
-export interface Position {
-  bar: number;
-  beat: number;
-  subBeat: number;
-  bpm: number;
-  beats: Rhythm['beats'];
-  timeSignature: string;
-  beatUnit: Rhythm['beatUnit'];
-  subdivision: number;
-  isGap: boolean;
-}
+import type { Position } from './types';
 
 // One section loops until the next meter change, gap or tempo step.
 interface Section {

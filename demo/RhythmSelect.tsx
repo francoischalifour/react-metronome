@@ -1,11 +1,14 @@
 import { memo } from 'react';
 
+const subdivisions = [1, 2, 3, 4] as const;
+type Clicks = (typeof subdivisions)[number];
+
 export const Subdivision = memo(function Subdivision({
   value,
   onChange,
 }: {
-  value: number;
-  onChange: (value: number) => void;
+  value: Clicks;
+  onChange: (value: Clicks) => void;
 }) {
   return (
     <label className="menu subdivision">
@@ -19,10 +22,13 @@ export const Subdivision = memo(function Subdivision({
         aria-label="Clicks per beat"
         className="key"
         value={value}
-        onChange={event => onChange(Number(event.target.value))}
+        onChange={event => {
+          const clicks = subdivisions[event.currentTarget.selectedIndex];
+          if (clicks) onChange(clicks);
+        }}
       >
-        {Array.from({ length: 4 }, (_, index) => (
-          <option key={index}>{index + 1}</option>
+        {subdivisions.map(clicks => (
+          <option key={clicks}>{clicks}</option>
         ))}
       </select>
     </label>

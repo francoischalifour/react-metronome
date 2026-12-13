@@ -1,20 +1,23 @@
-import { play, type Position } from './audio';
-import { resolveRhythm, type MetronomeOptions, type Rhythm } from './rhythm';
-export type { MetronomeOptions } from './rhythm';
+import { play } from './audio';
+import { resolveRhythm, type Rhythm } from './rhythm';
+import type {
+  Inactive,
+  Metronome,
+  MetronomeOptions,
+  MetronomeSnapshot,
+} from './types';
 
-type Playback =
-  | { status: 'stopped' | 'starting'; error: null }
-  | ({ status: 'playing'; error: null } & Position)
-  | { status: 'error'; error: Error };
+export type { Metronome, MetronomeOptions, MetronomeSnapshot };
+
+type Playback = Inactive | Extract<MetronomeSnapshot, { status: 'playing' }>;
 
 const idle = { status: 'stopped', error: null } as const;
 
-export type MetronomeSnapshot = Playback & Position;
-
+/** Create a Web Audio metronome. The optional callback receives playback and position changes. */
 export function createMetronome(
   options: MetronomeOptions = {},
   onChange?: (snapshot: MetronomeSnapshot) => void
-) {
+): Metronome {
   let rhythm = resolveRhythm(options);
   let state: Playback = idle;
   let context: AudioContext | undefined;
@@ -82,7 +85,6 @@ export function createMetronome(
     start,
     stop,
     getSnapshot,
-    /** Replace all options. Omitted settings return to their defaults. */
     configure(options: MetronomeOptions) {
       const previous = rhythm;
       rhythm = resolveRhythm(options);
@@ -101,7 +103,7 @@ export function createMetronome(
   };
 }
 
-function snapshot(state: Playback, rhythm: Rhythm): Playback & Position {
+function snapshot(state: Playback, rhythm: Rhythm): MetronomeSnapshot {
   return state.status === 'playing'
     ? state
     : {

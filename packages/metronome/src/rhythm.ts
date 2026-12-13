@@ -1,11 +1,6 @@
-type Beat = 'accent' | 'regular' | 'silent';
+import type { Beat, BeatUnit, MetronomeOptions, Subdivision } from './types';
 
-type OptionalGroup<T> = T | { [K in keyof T]?: never };
-
-type Practice = OptionalGroup<{ playBars: number; silentBars: number }> &
-  OptionalGroup<{ everyBars: number; stepBpm: number; targetBpm: number }> & {
-    omitProbability?: number;
-  };
+type Practice = NonNullable<MetronomeOptions['practice']>;
 
 const units = {
   1: 'whole',
@@ -14,41 +9,17 @@ const units = {
   8: 'eighth',
   16: 'sixteenth',
   32: 'thirty-second',
-} as const;
-type BeatUnit = (typeof units)[keyof typeof units] | 'dotted-quarter';
+} as const satisfies Record<number, BeatUnit>;
+
 interface Meter {
   timeSignature: string;
   beatUnit: BeatUnit;
   beats: readonly Beat[];
 }
 
-export interface MetronomeOptions {
-  /** A written meter, additive grouping or complete repeating sequence. */
-  timeSignature?: string | readonly string[];
-  /** Override the default dotted-quarter pulse of compound eighth meters. */
-  beatUnit?: BeatUnit;
-  /** Beats per minute, from 20 to 400. Defaults to 120. */
-  bpm?: number;
-  /** A count accents beat one. A pattern sets each beat explicitly. */
-  beats?: number | readonly Beat[];
-  /** Clicks per beat, including the beat itself. Defaults to 1. */
-  subdivision?: number | 'swing' | 'shuffle';
-  /** Fraction of each pair before the second click. Use 2/3 for shuffle. */
-  swing?: number;
-  /** Lengths of subsequent bars before returning to the first pattern. */
-  alternateBeats?: number | readonly number[];
-  /** A contrasting voice spaced evenly across the bar. */
-  crossBeats?: number;
-  sound?: 'sine' | 'wood' | 'bell';
-  /** Linear gain from 0 to 1. Defaults to 1. */
-  volume?: number;
-  /** Combine gaps, tempo steps and random omissions. */
-  practice?: Practice;
-}
-
 export interface Rhythm extends Meter {
   bpm: number;
-  subdivision: number;
+  subdivision: Subdivision;
   offbeat: number;
   meters?: readonly Meter[];
   crossBeats: number;
@@ -59,12 +30,13 @@ export interface Rhythm extends Meter {
 
 function range(
   name: string,
-  value: number,
+  value: number | undefined,
   min: number,
   max: number,
   integer = true
 ) {
   if (
+    value === undefined ||
     !Number.isFinite(value) ||
     value < min ||
     value > max ||
@@ -127,7 +99,7 @@ function resolveMeters(
         throw new RangeError(
           'Expected one pattern entry per pulse in the first bar'
         );
-      first.beats = beats;
+      first.beats = beats.slice();
     }
     return meters;
   }
@@ -137,7 +109,7 @@ function resolveMeters(
   if (lengths !== undefined && (!Array.isArray(lengths) || !lengths.length))
     throw new RangeError('Expected at least one alternate bar');
   const first = beats ?? 4;
-  const pattern = typeof first === 'number' ? downbeat(first) : first;
+  const pattern = typeof first === 'number' ? downbeat(first) : first.slice();
   const meters: Meter[] = [
     {
       timeSignature: pattern.length + '/4',
@@ -197,27 +169,25 @@ export function resolveRhythm({
   const meters = resolveMeters(timeSignature, beatUnit, beats, alternateBeats);
   if (practice !== undefined) {
     if (
-      !(
-        'playBars' in practice ||
-        'everyBars' in practice ||
-        'omitProbability' in practice
-      )
+      practice.playBars === undefined &&
+      practice.everyBars === undefined &&
+      practice.omitProbability === undefined
     )
       throw new TypeError('Expected gap, tempo or omission settings');
     if (practice.omitProbability !== undefined)
       range('omitProbability', practice.omitProbability, 0, 1, false);
     if ('playBars' in practice || 'silentBars' in practice) {
-      range('playBars', practice.playBars!, 1, 64);
-      range('silentBars', practice.silentBars!, 1, 64);
+      range('playBars', practice.playBars, 1, 64);
+      range('silentBars', practice.silentBars, 1, 64);
     }
     if (
       'everyBars' in practice ||
       'stepBpm' in practice ||
       'targetBpm' in practice
     ) {
-      range('everyBars', practice.everyBars!, 1, 64);
-      range('stepBpm', practice.stepBpm!, 1, 380);
-      range('targetBpm', practice.targetBpm!, 20, 400, false);
+      range('everyBars', practice.everyBars, 1, 64);
+      range('stepBpm', practice.stepBpm, 1, 380);
+      range('targetBpm', practice.targetBpm, 20, 400, false);
     }
   }
   return {
@@ -226,7 +196,7 @@ export function resolveRhythm({
     subdivision,
     offbeat: swing ?? offbeat,
     volume,
-    practice,
+    practice: practice && { ...practice },
     sound,
     crossBeats: crossBeats ?? 0,
     meters: meters.length > 1 ? meters : undefined,

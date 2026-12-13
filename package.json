@@ -10,7 +10,7 @@
     "build": "tsdown -F engine && tsdown -F react",
     "build:app": "bun run build && bun demo/build.ts",
     "dev": "bun run build && bun demo/index.html",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tests/types",
     "lint": "oxlint --type-aware packages/*/src demo tests",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
@@ -42,7 +42,8 @@
         "entry": [
           "demo/main.tsx",
           "tests/**/*.test.ts*",
-          "tests/browser.tsx"
+          "tests/browser.tsx",
+          "tests/types/consumer.ts"
         ],
         "project": [
           "demo/**/*.ts*",

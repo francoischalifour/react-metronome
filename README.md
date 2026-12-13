@@ -10,15 +10,17 @@
 
 ## `createMetronome()`
 
-Import `createMetronome()` from `@francoischalifour/metronome` to use Web Audio without React. Pass initial options and an optional callback for playback changes. Read `getSnapshot()` at any time for the same state as the hook. Call `configure()` with a complete options object to replace the settings. Omitted options return to their defaults. Call `stop()` to release audio resources.
+Import `createMetronome()` from `@francoischalifour/metronome` to use Web Audio without React. It returns a `Metronome`. Pass initial options and an optional callback that receives a read-only `MetronomeSnapshot` on playback changes. Read `getSnapshot()` at any time for the same state as the hook. Call `configure()` with a complete options object to replace the settings. Omitted options return to their defaults. Call `stop()` to release audio resources.
 
 ## `useMetronome()`
 
-`@francoischalifour/react-metronome` exports `useMetronome()` and the `MetronomeOptions` type. The hook requires React 16.8 or later.
+`@francoischalifour/react-metronome` exports `useMetronome()`. Its `UseMetronomeResult` combines the snapshot with `start()` and `stop()`. The hook requires React 16.8 or later.
 
 ## Options
 
-Both entry points accept an optional `MetronomeOptions` object. You can change any option during playback. Invalid numeric values throw a `RangeError` when supplied.
+Both packages accept the same optional settings and export `MetronomeOptions` and `MetronomeSnapshot`. Use `satisfies MetronomeOptions` when declaring a reusable exercise to preserve literal types.
+
+You can change any option during playback. Invalid numeric values throw a `RangeError` when supplied.
 
 ### timeSignature
 
@@ -56,7 +58,7 @@ For compatibility, `alternateBeats` still accepts the lengths of subsequent bars
 
 ### subdivision
 
-> `number | 'swing' | 'shuffle'` | defaults to `1`
+> `1 | 2 | 3 | 4 | 'swing' | 'shuffle'` | defaults to `1`
 
 Integers from `1` to `4` divide each beat evenly. Both swing and shuffle play two clicks per beat. Swing places the second click 60% through the beat. Shuffle puts it two thirds through, on the last triplet subdivision.
 

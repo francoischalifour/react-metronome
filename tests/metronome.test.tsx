@@ -16,15 +16,15 @@ function Server(options: MetronomeOptions) {
 
 test('renders on the server without audio and validates settings', () => {
   expect(renderToString(<Server />)).toBe('<b>stopped</b>');
-  for (const options of [
+  const invalidOptions: Record<string, unknown>[] = [
     { bpm: NaN },
     { bpm: 0 },
     { beats: 2.5 },
     { timeSignature: '3/5' },
     { timeSignature: [] },
     { timeSignature: ['4/4', '2+0/8'] },
-    { timeSignature: '6/8', beats: ['accent'] as const },
-    { timeSignature: '7/8', beatUnit: 'dotted-quarter' as const },
+    { timeSignature: '6/8', beats: ['accent'] },
+    { timeSignature: '7/8', beatUnit: 'dotted-quarter' },
     { beats: [] },
     { practice: { playBars: 1, silentBars: 0 } },
     { practice: { everyBars: 2, stepBpm: 0, targetBpm: 120 } },
@@ -42,15 +42,18 @@ test('renders on the server without audio and validates settings', () => {
       },
     },
     { volume: 1.1 },
-  ]) {
+  ];
+  for (const options of invalidOptions) {
     expect(() => renderToString(<Server {...options} />)).toThrow(RangeError);
   }
 });
 
 test('the core replaces options atomically without opening audio', async () => {
   const { createMetronome } = await import('@francoischalifour/metronome');
-  const player = createMetronome({ bpm: 90, beats: 3 });
-  expect(player.getSnapshot().beats).toHaveLength(3);
+  const beats: ('accent' | 'silent')[] = ['accent', 'silent', 'silent'];
+  const player = createMetronome({ bpm: 90, beats });
+  beats[0] = 'silent';
+  expect(player.getSnapshot().beats).toEqual(['accent', 'silent', 'silent']);
   player.configure({ bpm: 100 });
   expect(player.getSnapshot().beats).toHaveLength(4);
   expect(() => player.configure({ bpm: 500 })).toThrow(RangeError);
@@ -154,7 +157,7 @@ test.each([
   { beats: 5, subdivision: 3 },
   { beats: 2, subdivision: 3 },
   { beats: 3, subdivision: 2 },
-])(
+] as const)(
   'keeps a 120 BPM pulse with $beats beats per bar and $subdivision clicks per beat',
   async ({ beats, subdivision }) => {
     const page = await offlinePage(3);

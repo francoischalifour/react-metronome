@@ -61,13 +61,15 @@ export const Practice = memo(function Practice(
 ) {
   const { settings, change } = session;
   const { beats, subdivision, bpm, practice: training } = settings;
-  function onTraining(practice: typeof training) {
-    change({
-      practice:
-        practice?.playBars || practice?.stepBpm || practice?.omitProbability
-          ? practice
-          : undefined,
-    });
+  function onTraining(
+    practice:
+      | NonNullable<typeof training>
+      | { playBars?: never; stepBpm?: never; omitProbability?: number }
+  ) {
+    if (practice.playBars !== undefined || practice.stepBpm !== undefined)
+      return change({ practice });
+    const { omitProbability } = practice;
+    change({ practice: omitProbability ? { omitProbability } : undefined });
   }
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);

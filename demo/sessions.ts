@@ -61,7 +61,7 @@ export const patterns = [
   { name: '6/8 · in six', ...meterSettings('6/8', 'eighth'), subdivision: 1 },
   { name: '7/8 · 2 + 2 + 3', ...meterSettings('2+2+3/8'), subdivision: 1 },
   { name: '7/8 · 3 + 2 + 2', ...meterSettings('3+2+2/8'), subdivision: 1 },
-];
+] as const;
 
 export const bars = [1, 2, 3, 4, 6, 8, 12, 16];
 export const steps = [1, 2, 3, 4, 5, 8, 10, 15, 20];

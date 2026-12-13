@@ -37,7 +37,11 @@ function App(options: MetronomeOptions) {
   );
 }
 
-const initialOptions = { beats: 5, subdivision: 3, bpm: 120 };
+const initialOptions = {
+  beats: 5,
+  subdivision: 3,
+  bpm: 120,
+} satisfies MetronomeOptions;
 
 function render(
   options: MetronomeOptions = initialOptions,

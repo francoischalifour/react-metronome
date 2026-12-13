@@ -19,5 +19,6 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
+  "exclude": ["tests/types"],
   "include": ["packages/*/src", "tests", "demo", "tsdown.config.ts"]
 }
