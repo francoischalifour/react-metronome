@@ -83,6 +83,19 @@ header .help {
   color: inherit;
   text-decoration: none;
 }
+body,
+button,
+input,
+select,
+dialog label {
+  -webkit-user-select: none;
+  user-select: none;
+}
+dialog,
+[role='alert'] {
+  -webkit-user-select: text;
+  user-select: text;
+}
 button,
 input,
 select {
@@ -109,7 +122,6 @@ button {
   min-width: 44px;
   font-weight: 600;
   gap: 10px;
-  user-select: none;
 }
 button[aria-disabled='true'] {
   color: #888;
