@@ -460,6 +460,15 @@ test('restores legacy counts and alternating exercises without changing the puls
         settings,
         presets: [
           {
+            name: 'Old shuffle',
+            settings: {
+              ...settings,
+              beats: ['accent', 'regular'],
+              crossBeats: 3,
+              subdivision: 'shuffle',
+            },
+          },
+          {
             name: 'Odd bars',
             settings: { ...settings, alternateBeats: [4, 3, 5] },
           },
@@ -472,6 +481,15 @@ test('restores legacy counts and alternating exercises without changing the puls
     await page.getByRole('combobox', { name: 'Time signature' }).inputValue()
   ).toBe('6/4');
   await page.getByRole('button', { name: /Practice/ }).click();
+  await page.getByRole('tab', { name: 'Session' }).click();
+  await page.getByRole('button', { name: /^Old shuffle/ }).click();
+  await page.getByRole('tab', { name: 'Rhythm' }).click();
+  expect(
+    await page.getByRole('combobox', { name: 'Polyrhythm' }).inputValue()
+  ).toBe('3:2');
+  expect(await page.getByRole('combobox', { name: 'Feel' }).inputValue()).toBe(
+    'shuffle'
+  );
   await page.getByRole('tab', { name: 'Session' }).click();
   await page.getByRole('button', { name: /^Odd bars/ }).click();
   await page.getByRole('tab', { name: 'Rhythm' }).click();
@@ -649,7 +667,7 @@ test('WebMCP and the instrument share one exercise and transport', async () => {
     await run('configure_metronome', {
       bpm: 96,
       downbeatLight: false,
-      beats: ['regular', 'accent'],
+      pattern: ['regular', 'accent'],
       polyrhythm: '3:2',
       minutes: 5,
       sound: 'wood',
@@ -666,7 +684,7 @@ test('WebMCP and the instrument share one exercise and transport', async () => {
     ).rejects.toThrow();
     expect((await run('get_metronome')).settings).toMatchObject({
       bpm: 97,
-      beats: ['regular', 'accent'],
+      pattern: [['regular', 'accent']],
       polyrhythm: '3:2',
     });
     const exercise = {
@@ -686,7 +704,7 @@ test('WebMCP and the instrument share one exercise and transport', async () => {
       timeSignature: '6/8',
       beatUnit: 'eighth',
     });
-    expect((await run('get_metronome')).settings.beats).toHaveLength(6);
+    expect((await run('get_metronome')).settings.pattern[0]).toHaveLength(6);
     const pair = {
       timeSignature: ['4/4', '4/4'],
       beatUnit: 'half',

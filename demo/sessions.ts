@@ -4,10 +4,10 @@ import {
   type MetronomeSnapshot,
 } from '@francoischalifour/metronome';
 import { useCallback, useEffect, useState } from 'react';
-export type Pattern = MetronomeSnapshot['beats'];
+export type Pattern = MetronomeSnapshot['pattern'];
 
-export function bar(length: number): Pattern {
-  return Array.from({ length }, (_, i) => (i === 0 ? 'accent' : 'regular'));
+export function pulse(beat: Pattern[number]) {
+  return typeof beat === 'string' ? beat : beat.clicks[0]!;
 }
 
 function cycle(pattern: Pattern, index: number): Pattern {
@@ -30,11 +30,11 @@ export interface Settings {
   subdivision: MetronomeSnapshot['subdivision'];
   volume: number;
   practice?: MetronomeOptions['practice'];
-  sound: NonNullable<MetronomeOptions['sound']>;
+  sound: Extract<MetronomeOptions['sound'], string>;
   timeSignature: NonNullable<MetronomeOptions['timeSignature']>;
   beatUnit?: MetronomeOptions['beatUnit'];
   swing?: number;
-  crossBeats?: number;
+  polyrhythm?: number;
   minutes: number;
 }
 
@@ -47,9 +47,9 @@ export function meterSettings(
   const pattern = values.map(
     signature =>
       createMetronome({ timeSignature: signature, beatUnit }).getSnapshot()
-        .beats
+        .pattern
   );
-  return { timeSignature, beatUnit, pattern, crossBeats: undefined };
+  return { timeSignature, beatUnit, pattern, polyrhythm: undefined };
 }
 
 export const beatUnits = [
@@ -108,17 +108,17 @@ export function patternSettings({
     timeSignature,
     beatUnit,
     subdivision,
-    crossBeats: undefined,
+    polyrhythm: undefined,
     swing: undefined,
   };
 }
-export function polyrhythm(value: string): Partial<Settings> {
-  if (value === 'off') return { crossBeats: undefined };
+export function ratioSettings(value: string): Partial<Settings> {
+  if (value === 'off') return { polyrhythm: undefined };
   const [cross, base] = value.split(':');
   return {
     ...meterSettings(base + '/4'),
     subdivision: 1,
-    crossBeats: Number(cross),
+    polyrhythm: Number(cross),
     swing: undefined,
   };
 }
@@ -142,7 +142,9 @@ export function valid(settings: Settings) {
     createMetronome({ ...settings, volume: settings.volume / 100 });
     return (
       Array.isArray(settings.pattern) &&
-      settings.pattern.every(Array.isArray) &&
+      settings.pattern.every(
+        row => Array.isArray(row) && row.every(beat => typeof beat === 'string')
+      ) &&
       (settings.durationBars === undefined ||
         (sessionLengths.includes(settings.durationBars) &&
           !settings.minutes)) &&
@@ -151,7 +153,7 @@ export function valid(settings: Settings) {
       settings.bpm >= 30 &&
       settings.bpm <= 300 &&
       Number.isInteger(settings.volume) &&
-      settings.sound !== undefined &&
+      typeof settings.sound === 'string' &&
       settings.subdivision !== undefined &&
       Number.isInteger(settings.minutes) &&
       settings.minutes >= 0 &&
@@ -167,13 +169,15 @@ function restore(
   input: Omit<Settings, 'subdivision'> & {
     subdivision: Settings['subdivision'] | 'swing' | 'shuffle';
     beats?: Pattern;
-    alternateBeats?: MetronomeOptions['alternateBeats'];
+    alternateBeats?: number | readonly number[];
+    crossBeats?: number;
   }
 ): Settings | undefined {
   try {
-    const { beats, alternateBeats, subdivision, ...rest } = input;
+    const { beats, alternateBeats, crossBeats, subdivision, ...rest } = input;
     const settings: Settings = {
       ...rest,
+      polyrhythm: rest.polyrhythm ?? crossBeats,
       subdivision: typeof subdivision === 'number' ? subdivision : 2,
     };
     if (subdivision === 'swing' || subdivision === 'shuffle')

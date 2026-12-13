@@ -1,6 +1,11 @@
-import type { Beat, BeatUnit, MetronomeOptions, Subdivision } from './types';
+import type {
+  Beat,
+  BeatUnit,
+  Changes,
+  MetronomeOptions,
+  Subdivision,
+} from './types';
 
-export type Settings = { [K in keyof MetronomeOptions]?: MetronomeOptions[K] };
 type Practice = NonNullable<MetronomeOptions['practice']>;
 
 const units = {
@@ -19,7 +24,7 @@ for (const [denominator, name] of Object.entries(units))
 interface Meter {
   timeSignature: string;
   beatUnit: BeatUnit;
-  beats: readonly Beat[];
+  pattern: readonly Beat[];
 }
 
 export interface Rhythm extends Meter {
@@ -29,7 +34,7 @@ export interface Rhythm extends Meter {
   durationBars: number;
   offbeat: number;
   meters?: readonly Meter[];
-  crossBeats: number;
+  polyrhythm: number;
   sound: NonNullable<MetronomeOptions['sound']>;
   volume: number;
   practice?: Practice;
@@ -83,87 +88,80 @@ function parseMeter(signature: string, unit?: BeatUnit): Meter {
   if (!pulse) throw new RangeError('Unknown beat unit');
   const length = (count * tick) / pulse;
   range('pulses per bar', length, 1, 16);
-  const beats = downbeat(length);
+  const pattern = downbeat(length);
   let boundary = 0;
   for (const group of groups.slice(0, -1)) {
     boundary += group * tick;
     if (boundary % pulse)
       throw new RangeError('Group accents must fall on a pulse');
-    beats[boundary / pulse] = 'accent';
+    pattern[boundary / pulse] = 'accent';
   }
-  return { timeSignature: signature, beatUnit, beats };
+  return { timeSignature: signature, beatUnit, pattern };
 }
 
-function applyPattern(meter: Meter, pattern: readonly Beat[]) {
-  if (!Array.isArray(pattern) || pattern.length !== meter.beats.length)
+export function samePattern(a: readonly Beat[], b: readonly Beat[]) {
+  return (
+    a.length === b.length &&
+    a.every((beat, i) => {
+      const other = b[i]!;
+      return (
+        beat === other ||
+        (typeof beat !== 'string' &&
+          typeof other !== 'string' &&
+          beat.clicks.length === other.clicks.length &&
+          beat.clicks.every((click, j) => click === other.clicks[j]))
+      );
+    })
+  );
+}
+
+function validateClick(value: unknown) {
+  if (value !== 'accent' && value !== 'regular' && value !== 'silent')
+    throw new TypeError('Expected accent, regular or silent');
+}
+
+function applyPattern(
+  meter: Meter,
+  pattern: readonly Beat[],
+  subdivision: Subdivision
+) {
+  if (!Array.isArray(pattern) || pattern.length !== meter.pattern.length)
     throw new RangeError('Expected one pattern entry per pulse');
   for (const beat of pattern) {
-    if (beat !== 'accent' && beat !== 'regular' && beat !== 'silent')
-      throw new TypeError('Invalid beat: ' + beat);
+    if (typeof beat === 'string') validateClick(beat);
+    else {
+      if (!Array.isArray(beat.clicks) || beat.clicks.length !== subdivision)
+        throw new RangeError('Expected one click per subdivision');
+      for (const click of beat.clicks) validateClick(click);
+    }
   }
-  meter.beats = pattern;
+  meter.pattern = pattern;
 }
 
-function resolveMeters({
-  timeSignature,
-  beatUnit,
-  beats,
-  alternateBeats,
-  pattern,
-}: Settings): Meter[] {
-  if (
-    pattern !== undefined &&
-    (beats !== undefined || alternateBeats !== undefined)
-  )
-    throw new RangeError('Use pattern without beats or alternateBeats');
-  if (
-    timeSignature !== undefined &&
-    (typeof beats === 'number' || alternateBeats !== undefined)
-  )
-    throw new RangeError('Use timeSignature without beat counts');
-  if (
-    beatUnit !== undefined &&
-    (typeof beats === 'number' || alternateBeats !== undefined)
-  )
-    throw new RangeError('Use a written meter with beatUnit');
-  const first = typeof beats === 'number' ? beats : beats?.length;
-  if (first !== undefined) range('beats', first, 1, 16);
-  const signatures =
-    timeSignature === undefined
-      ? (beatUnit ? 4 : (first ?? 4)) + '/4'
-      : timeSignature;
+function resolveMeters(
+  { timeSignature: signatures = '4/4', beatUnit, pattern }: Changes,
+  subdivision: Subdivision
+): Meter[] {
   const values = typeof signatures === 'string' ? [signatures] : signatures;
   if (!Array.isArray(values) || !values.length)
     throw new RangeError('Expected at least one time signature');
   const meters = Array.from(values, value => parseMeter(value, beatUnit));
-  if (alternateBeats !== undefined) {
-    const lengths =
-      typeof alternateBeats === 'number' ? [alternateBeats] : alternateBeats;
-    if (!Array.isArray(lengths) || !lengths.length)
-      throw new RangeError('Expected alternate bars');
-    for (const length of lengths) {
-      range('alternateBeats', length, 1, 16);
-      meters.push(parseMeter(length + '/4'));
-    }
-  }
-  if (beats !== undefined && typeof beats !== 'number')
-    applyPattern(meters[0]!, beats);
   if (pattern !== undefined) {
     if (!Array.isArray(pattern)) throw new TypeError('Expected a pattern');
     const rows = Array.isArray(pattern[0]) ? pattern : [pattern];
     if (rows.length !== meters.length)
       throw new RangeError('Expected one pattern per bar');
-    meters.forEach((meter, i) => applyPattern(meter, rows[i]));
+    meters.forEach((meter, i) => applyPattern(meter, rows[i], subdivision));
   }
   return meters;
 }
 
-export function resolveRhythm(options: Settings): Rhythm {
-  let {
+export function resolveRhythm(options: Changes): Rhythm {
+  const {
     bpm = 120,
     swing,
     subdivision = swing === undefined ? 1 : 2,
-    crossBeats,
+    polyrhythm,
     sound = 'sine',
     volume = 1,
     practice,
@@ -173,20 +171,22 @@ export function resolveRhythm(options: Settings): Rhythm {
   range('countInBars', countInBars, 0, 16);
   if (durationBars !== undefined) range('durationBars', durationBars, 1, 10000);
   range('bpm', bpm, 20, 400, false);
-  const offbeat =
-    subdivision === 'swing' ? 0.6 : subdivision === 'shuffle' ? 2 / 3 : 0.5;
-  if (subdivision === 'swing' || subdivision === 'shuffle') subdivision = 2;
   range('subdivision', subdivision, 1, 4);
   if (swing !== undefined) {
     range('swing', swing, 0.5, 0.75, false);
     if (subdivision % 2 && swing !== 0.5)
       throw new RangeError('Swing requires two or four clicks per beat');
   }
-  if (crossBeats !== undefined) range('crossBeats', crossBeats, 2, 16);
-  if (sound !== 'sine' && sound !== 'wood' && sound !== 'bell')
+  if (polyrhythm !== undefined) range('polyrhythm', polyrhythm, 2, 16);
+  if (
+    typeof sound !== 'object' &&
+    sound !== 'sine' &&
+    sound !== 'wood' &&
+    sound !== 'bell'
+  )
     throw new TypeError('Unknown click sound');
   range('volume', volume, 0, 1, false);
-  const meters = resolveMeters(options);
+  const meters = resolveMeters(options, subdivision);
   if (practice !== undefined) {
     if (
       practice.playBars === undefined &&
@@ -216,11 +216,11 @@ export function resolveRhythm(options: Settings): Rhythm {
     countInBars,
     durationBars: durationBars ?? Infinity,
     subdivision,
-    offbeat: swing ?? offbeat,
+    offbeat: swing ?? 0.5,
     volume,
     practice,
     sound,
-    crossBeats: crossBeats ?? 0,
+    polyrhythm: polyrhythm ?? 0,
     meters: meters.length > 1 ? meters : undefined,
   };
 }

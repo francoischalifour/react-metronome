@@ -4,6 +4,7 @@ import { RhythmOptions, Sessions } from './Options';
 import { PracticeTabs } from './PracticeTabs';
 import {
   editBeat,
+  pulse,
   type useSessions,
   patterns,
   bars,
@@ -87,7 +88,7 @@ export const Practice = memo(function Practice(
   const gap = training?.playBars ? training : undefined;
   const ramp = training?.stepBpm ? training : undefined;
   const random = training?.omitProbability;
-  const { crossBeats, timeSignature, swing } = settings;
+  const { polyrhythm, timeSignature, swing } = settings;
   const modes = [
     {
       name: 'Gaps',
@@ -130,7 +131,7 @@ export const Practice = memo(function Practice(
     const active = modes.filter(mode => mode.active);
     if (active.length > 1) return active.length + ' modes';
     if (active[0]) return active[0].name;
-    if (crossBeats) return crossBeats + ':' + beats.length;
+    if (polyrhythm) return polyrhythm + ':' + beats.length;
     if (typeof timeSignature !== 'string')
       return timeSignature.length + ' bars';
     if (swing === 2 / 3) return 'Shuffle';
@@ -210,7 +211,7 @@ export const Practice = memo(function Practice(
                     <span className="preview" aria-hidden="true">
                       {p.pattern[0]!.map((beat, i) => (
                         <span key={i}>
-                          <i className={beat} />
+                          <i className={pulse(beat)} />
                           {Array.from({ length: p.subdivision - 1 }, (_, j) => (
                             <i key={j} className="sub" />
                           ))}
@@ -243,8 +244,8 @@ export const Practice = memo(function Practice(
               {beats.map((beat, i) => (
                 <button
                   key={i}
-                  className={`key ${beat}`}
-                  aria-label={`Beat ${i + 1}, ${beat}`}
+                  className={`key ${pulse(beat)}`}
+                  aria-label={`Beat ${i + 1}, ${pulse(beat)}`}
                   onClick={() => change(editBeat(settings.pattern, row, i))}
                 >
                   {i + 1}

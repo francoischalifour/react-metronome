@@ -7,7 +7,7 @@ import {
   countIns,
   sessionLengths,
   ratios,
-  polyrhythm,
+  ratioSettings,
   type Settings,
   type useSessions,
 } from './sessions';
@@ -19,7 +19,7 @@ export function RhythmOptions({
   setDownbeatLight,
 }: ReturnType<typeof useSessions>) {
   const beats = settings.pattern[0]!;
-  const { subdivision, sound, crossBeats, timeSignature, beatUnit } = settings;
+  const { subdivision, sound, polyrhythm, timeSignature, beatUnit } = settings;
   const swing = settings.swing ?? 0.5;
   const feel =
     swing === 0.5 ? 'straight' : swing === 2 / 3 ? 'shuffle' : 'swing';
@@ -37,7 +37,7 @@ export function RhythmOptions({
       }),
     [timeSignature]
   );
-  const layers = crossBeats ? crossBeats + ':' + beats.length : 'off';
+  const layers = polyrhythm ? polyrhythm + ':' + beats.length : 'off';
   return (
     <>
       <div className="practice-settings">
@@ -84,7 +84,7 @@ export function RhythmOptions({
             className="key"
             value={layers}
             onChange={event => {
-              change(polyrhythm(event.target.value));
+              change(ratioSettings(event.target.value));
             }}
           >
             <option value="off">Off</option>
@@ -112,9 +112,9 @@ export function RhythmOptions({
           </select>
         </label>
       </div>
-      {crossBeats && (
+      {polyrhythm && (
         <div aria-hidden="true" className="voices">
-          {[crossBeats, beats.length].map((count, row) => (
+          {[polyrhythm, beats.length].map((count, row) => (
             <div key={row}>
               {Array.from({ length: count }, (_, i) => (
                 <i key={i} />
@@ -144,9 +144,9 @@ export function RhythmOptions({
       {feel === 'shuffle' && (
         <p>Shuffle divides each pair in an exact 2:1 ratio.</p>
       )}
-      {crossBeats && (
+      {polyrhythm && (
         <p>
-          Hear {crossBeats} evenly spaced high clicks against {beats.length}{' '}
+          Hear {polyrhythm} evenly spaced high clicks against {beats.length}{' '}
           beats. Both parts meet on beat one.
         </p>
       )}

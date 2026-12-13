@@ -1,6 +1,7 @@
 import { play } from './audio';
-import { resolveRhythm, type Rhythm, type Settings } from './rhythm';
+import { resolveRhythm, samePattern, type Rhythm } from './rhythm';
 import type {
+  Beat,
   Changes,
   Inactive,
   Metronome,
@@ -14,19 +15,64 @@ type Playback = Inactive | Extract<MetronomeSnapshot, { status: 'playing' }>;
 
 const idle = { status: 'stopped', error: null } as const;
 
-// Only copy supplied values. A later tempo patch must not re-read mutable input.
-function copyOptions(options: Changes): Settings {
-  const copy: Settings = { ...options };
-  if (Array.isArray(copy.beats)) copy.beats = copy.beats.slice();
+function copyBeat(beat: Beat): Beat {
+  return typeof beat === 'string' ? beat : { clicks: beat.clicks.slice() };
+}
+
+function copySample(samples: Float32Array, rate: number) {
+  if (
+    !(samples instanceof Float32Array) ||
+    !samples.length ||
+    samples.length > rate
+  )
+    throw new RangeError('Expected up to one second of mono PCM');
+  const copy = new Float32Array(samples);
+  for (const value of copy) {
+    if (!(value >= -1 && value <= 1))
+      throw new RangeError('PCM values must be between -1 and 1');
+  }
+  return copy;
+}
+
+// A later tempo patch must not re-read mutable input.
+function copyOptions(
+  options: Changes,
+  previous?: { input: Changes['sound']; value: Changes['sound'] }
+): Changes {
+  if (
+    'beats' in options ||
+    'alternateBeats' in options ||
+    'crossBeats' in options
+  )
+    throw new TypeError('Use timeSignature, pattern and polyrhythm');
+  const copy: Changes = { ...options };
   if (Array.isArray(copy.timeSignature))
     copy.timeSignature = copy.timeSignature.slice();
-  if (Array.isArray(copy.alternateBeats))
-    copy.alternateBeats = copy.alternateBeats.slice();
   if (Array.isArray(copy.pattern))
-    copy.pattern = copy.pattern.map(value =>
-      Array.isArray(value) ? value.slice() : value
-    );
+    copy.pattern = Array.isArray(copy.pattern[0])
+      ? copy.pattern.map(row => row.map(copyBeat))
+      : copy.pattern.map(copyBeat);
   if (copy.practice) copy.practice = { ...copy.practice };
+  if (typeof copy.sound === 'object') {
+    if (previous && copy.sound === previous.input) {
+      copy.sound = previous.value;
+      return copy;
+    }
+    const { sampleRate, regular, accent } = copy.sound;
+    if (
+      !Number.isFinite(sampleRate) ||
+      sampleRate < 8000 ||
+      sampleRate > 192000
+    )
+      throw new RangeError('Expected a sample rate from 8000 to 192000 Hz');
+    copy.sound = {
+      sampleRate,
+      regular: copySample(regular, sampleRate),
+      ...(accent === undefined
+        ? {}
+        : { accent: copySample(accent, sampleRate) }),
+    };
+  }
   return copy;
 }
 
@@ -36,6 +82,7 @@ export function createMetronome(
   onChange?: (snapshot: MetronomeSnapshot) => void
 ): Metronome {
   let settings = copyOptions(options);
+  let inputSound = options.sound;
   let rhythm = resolveRhythm(settings);
   let state: Playback = idle;
   let context: AudioContext | undefined;
@@ -112,10 +159,14 @@ export function createMetronome(
     stop,
     getSnapshot,
     configure(patch) {
-      const next = { ...settings, ...copyOptions(patch) };
+      const next = {
+        ...settings,
+        ...copyOptions(patch, { input: inputSound, value: settings.sound }),
+      };
       const previous = rhythm;
       rhythm = resolveRhythm(next);
       settings = next;
+      if ('sound' in patch) inputSound = patch.sound;
       loop?.update(rhythm);
       if (
         state.status !== 'playing' &&
@@ -123,8 +174,7 @@ export function createMetronome(
           previous.timeSignature !== rhythm.timeSignature ||
           previous.beatUnit !== rhythm.beatUnit ||
           previous.subdivision !== rhythm.subdivision ||
-          previous.beats.length !== rhythm.beats.length ||
-          previous.beats.some((beat, i) => beat !== rhythm.beats[i]))
+          !samePattern(previous.pattern, rhythm.pattern))
       )
         onChange?.(getSnapshot());
     },
@@ -142,7 +192,7 @@ function snapshot(state: Playback, rhythm: Rhythm): MetronomeSnapshot {
         countInRemaining: 0,
         isGap: false,
         bpm: rhythm.bpm,
-        beats: rhythm.beats,
+        pattern: rhythm.pattern,
         timeSignature: rhythm.timeSignature,
         beatUnit: rhythm.beatUnit,
         subdivision: rhythm.subdivision,

@@ -1,4 +1,4 @@
-import { samePractice, type Rhythm } from './rhythm';
+import { samePattern, samePractice, type Rhythm } from './rhythm';
 import type { Position } from './types';
 
 // One section loops until the next meter change, gap or tempo step.
@@ -13,8 +13,8 @@ interface Section {
   rampStart: number;
 }
 
-function barDuration({ beats, bpm }: Rhythm) {
-  return (beats.length * 60) / bpm;
+function barDuration({ pattern, bpm }: Rhythm) {
+  return (pattern.length * 60) / bpm;
 }
 
 function atBar(rhythm: Rhythm, bar: number): Rhythm {
@@ -27,11 +27,11 @@ function atBar(rhythm: Rhythm, bar: number): Rhythm {
 function countIn(exercise: Rhythm): Rhythm {
   return {
     ...exercise,
-    beats: exercise.beats.map((_, i) => (i === 0 ? 'accent' : 'regular')),
+    pattern: exercise.pattern.map((_, i) => (i === 0 ? 'accent' : 'regular')),
     subdivision: 1,
     offbeat: 0.5,
     practice: undefined,
-    crossBeats: 0,
+    polyrhythm: 0,
     meters: undefined,
   };
 }
@@ -97,8 +97,8 @@ function indexAt(phase: number, rhythm: Rhythm) {
 // Resume at the first event on either voice without replaying a click tail.
 function nextBeat(phase: number, rhythm: Rhythm) {
   const main = beatAt(indexAt(phase, rhythm) + 1, rhythm);
-  if (!rhythm.crossBeats) return main;
-  const period = rhythm.beats.length / rhythm.crossBeats;
+  if (!rhythm.polyrhythm) return main;
+  const period = rhythm.pattern.length / rhythm.polyrhythm;
   return Math.min(main, (Math.floor(phase / period) + 1) * period);
 }
 
@@ -107,10 +107,9 @@ const clickDuration = 0.03;
 function click(
   sampleRate: number,
   hz: number,
-  sound: Rhythm['sound'],
-  duration = clickDuration
+  sound: Extract<Rhythm['sound'], string>
 ) {
-  const samples = new Float32Array(Math.floor(sampleRate * duration));
+  const samples = new Float32Array(Math.floor(sampleRate * clickDuration));
   for (let i = 0; i < samples.length; i++) {
     const t = i / sampleRate;
     const angle = 2 * Math.PI * hz * t;
@@ -128,6 +127,20 @@ function click(
   return samples;
 }
 
+// Convert once per voice at the output rate, outside the per-click loop.
+function resample(input: Float32Array, sourceRate: number, rate: number) {
+  if (sourceRate === rate) return input;
+  const step = sourceRate / rate;
+  const result = new Float32Array(Math.max(1, Math.round(input.length / step)));
+  for (let i = 0; i < result.length; i++) {
+    const at = i * step;
+    const left = Math.floor(at);
+    const value = input[left]!;
+    result[i] = value + ((input[left + 1] ?? value) - value) * (at - left);
+  }
+  return result;
+}
+
 export function play(
   context: AudioContext,
   initial: Rhythm,
@@ -139,30 +152,25 @@ export function play(
   output.connect(context.destination);
   const rate = context.sampleRate;
   let voice: Rhythm['sound'] | undefined;
-  let regular: Float32Array, accent: Float32Array, offbeat: Float32Array;
-  let offbeatDuration = 0;
+  let regular: Float32Array, accent: Float32Array;
   let cross: Float32Array | undefined;
 
   function createBar(rhythm: Rhythm) {
-    const { beats, subdivision, practice, sound, crossBeats } = rhythm;
+    const { pattern, subdivision, practice, sound, polyrhythm } = rhythm;
     if (sound !== voice) {
-      regular = click(rate, 440, sound);
-      accent = click(rate, 880, sound);
-    }
-    // Leave room for the next attack even at the shortest swung interval.
-    const interval = (120 * (1 - rhythm.offbeat)) / (rhythm.bpm * subdivision);
-    const duration =
-      rhythm.offbeat === 0.5
-        ? clickDuration
-        : Math.min(clickDuration, interval * 0.75);
-    if (sound !== voice || duration !== offbeatDuration) {
       voice = sound;
-      offbeatDuration = duration;
-      const samples =
-        duration === clickDuration
-          ? regular
-          : click(rate, 440, sound, duration);
-      offbeat = samples.map(sample => sample * 0.5);
+      if (typeof sound === 'string') {
+        regular = click(rate, 440, sound);
+        accent = click(rate, 880, sound);
+      } else {
+        regular = resample(sound.regular, sound.sampleRate, rate);
+        if (sound.accent)
+          accent = resample(sound.accent, sound.sampleRate, rate);
+        else {
+          accent = regular;
+          regular = regular.map(value => value * 0.65);
+        }
+      }
     }
     const omit = practice?.omitProbability;
     const buffer = context.createBuffer(
@@ -171,32 +179,60 @@ export function play(
       rate
     );
     const channel = buffer.getChannelData(0);
-    function mix(at: number, samples: Float32Array, gain: number) {
+    function mix(
+      at: number,
+      samples: Float32Array,
+      gain: number,
+      limit = Infinity
+    ) {
       if (omit && Math.random() < omit) return;
       const frame = Math.round(at * channel.length);
-      if (gain === 1 && frame + samples.length <= channel.length) {
+      // Keep adjacent attacks distinct even for fast swung pairs.
+      const length = Math.min(
+        samples.length >= limit ? Math.floor(limit * 0.75) : samples.length,
+        channel.length - frame
+      );
+      if (gain === 1 && length === samples.length) {
         channel.set(samples, frame);
         return;
       }
-      for (let j = 0; j < samples.length; j++) {
+      // Taper truncated tails to avoid a discontinuity at the next attack.
+      const fade =
+        length < samples.length
+          ? Math.min(length, Math.round(rate * 0.002))
+          : 0;
+      for (let j = 0; j < length; j++) {
         const pos = frame + j;
-        if (pos >= channel.length) break;
-        channel[pos] = channel[pos]! + samples[j]! * gain;
+        const envelope = j < length - fade ? 1 : (length - 1 - j) / fade;
+        channel[pos] = channel[pos]! + samples[j]! * gain * envelope;
       }
     }
-    beats.forEach((beat, i) => {
+    pattern.forEach((beat, i) => {
       if (beat === 'silent') return;
       for (let j = 0; j < subdivision; j++) {
+        const automatic = typeof beat === 'string' && j > 0;
+        const value =
+          typeof beat !== 'string'
+            ? beat.clicks[j]
+            : automatic
+              ? 'regular'
+              : beat;
+        if (value === 'silent') continue;
+        const at = beatAt(j, rhythm);
+        const frames = Math.floor(
+          ((beatAt(j + 1, rhythm) - at) * channel.length) / pattern.length
+        );
         mix(
-          (i + beatAt(j, rhythm)) / beats.length,
-          j ? offbeat : beat === 'accent' ? accent : regular,
-          crossBeats ? 0.55 : 1
+          (i + at) / pattern.length,
+          value === 'accent' ? accent : regular,
+          (polyrhythm ? 0.55 : 1) * (automatic ? 0.5 : 1),
+          frames
         );
       }
     });
-    if (crossBeats) {
+    if (polyrhythm) {
       cross ??= click(rate, 1280, 'wood');
-      for (let i = 0; i < crossBeats; i++) mix(i / crossBeats, cross, 0.45);
+      for (let i = 0; i < polyrhythm; i++) mix(i / polyrhythm, cross, 0.45);
     }
     return buffer;
   }
@@ -217,7 +253,7 @@ export function play(
     const duration = barDuration(rhythm);
     source.playbackRate.value = buffer.duration / duration;
     source.connect(output);
-    const fraction = offset / rhythm.beats.length;
+    const fraction = offset / rhythm.pattern.length;
     source.start(
       origin + fraction * duration,
       Math.round((fraction % 1) * buffer.length) / rate
@@ -308,7 +344,7 @@ export function play(
       complete();
       return;
     }
-    const { bpm, beats, subdivision } = rhythm;
+    const { bpm, pattern, subdivision } = rhythm;
     const speed = bpm / 60;
     const position = (time - origin) * speed;
     const index = indexAt(position, rhythm);
@@ -318,17 +354,17 @@ export function play(
     );
     if (index > last) {
       last = index;
-      const number = bar + Math.floor(index / (beats.length * subdivision));
+      const number = bar + Math.floor(index / (pattern.length * subdivision));
       pulse({
         bpm,
-        beats,
+        pattern,
         subdivision,
         timeSignature: rhythm.timeSignature,
         beatUnit: rhythm.beatUnit,
         isGap,
         bar: Math.max(0, number),
         countInRemaining: Math.max(0, 1 - number),
-        beat: (Math.floor(index / subdivision) % beats.length) + 1,
+        beat: (Math.floor(index / subdivision) % pattern.length) + 1,
         subBeat: (index % subdivision) + 1,
       });
     }
@@ -344,12 +380,9 @@ export function play(
       requested = next;
       if (next.volume !== prev.volume)
         output.gain.setTargetAtTime(next.volume, context.currentTime, 0.003);
-      const samePattern =
-        next.beats.length === prev.beats.length &&
-        next.beats.every((beat, i) => beat === prev.beats[i]);
       const sameMode = samePractice(prev.practice, next.practice);
       if (
-        samePattern &&
+        samePattern(next.pattern, prev.pattern) &&
         next.timeSignature === prev.timeSignature &&
         next.beatUnit === prev.beatUnit &&
         next.meters?.length === prev.meters?.length &&
@@ -357,10 +390,10 @@ export function play(
           (meter, i) =>
             meter.timeSignature !== prev.meters?.[i]?.timeSignature ||
             meter.beatUnit !== prev.meters?.[i]?.beatUnit ||
-            meter.beats.some((value, j) => value !== prev.meters?.[i]?.beats[j])
+            !samePattern(meter.pattern, prev.meters![i]!.pattern)
         ) &&
         next.sound === prev.sound &&
-        next.crossBeats === prev.crossBeats &&
+        next.polyrhythm === prev.polyrhythm &&
         next.offbeat === prev.offbeat &&
         sameMode &&
         next.bpm === prev.bpm &&
@@ -379,8 +412,8 @@ export function play(
       if (exercise) next = countIn(exercise);
       const elapsed = ((now - origin) * rhythm.bpm) / 60;
       // Preserve progress through a training section on live edits.
-      const completed = Math.floor(elapsed / rhythm.beats.length);
-      const phase = elapsed - completed * rhythm.beats.length;
+      const completed = Math.floor(elapsed / rhythm.pattern.length);
+      const phase = elapsed - completed * rhythm.pattern.length;
       const continuingRamp = prev.practice?.stepBpm && next.practice?.stepBpm;
       const sameGap =
         prev.practice?.playBars === next.practice?.playBars &&
@@ -394,13 +427,13 @@ export function play(
           ? rhythm.bpm
           : next.bpm;
       next = atBar(next, bar + completed);
-      const resizing = next.beats.length !== rhythm.beats.length;
+      const resizing = next.pattern.length !== rhythm.pattern.length;
       const active = {
         ...next,
         bpm,
         timeSignature: resizing ? rhythm.timeSignature : next.timeSignature,
         beatUnit: resizing ? rhythm.beatUnit : next.beatUnit,
-        beats: resizing ? rhythm.beats : next.beats,
+        pattern: resizing ? rhythm.pattern : next.pattern,
         subdivision: resizing ? rhythm.subdivision : next.subdivision,
         offbeat: resizing ? rhythm.offbeat : next.offbeat,
       };

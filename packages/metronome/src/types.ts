@@ -1,4 +1,15 @@
-export type Beat = 'accent' | 'regular' | 'silent';
+type Click = 'accent' | 'regular' | 'silent';
+export type Beat = Click | { readonly clicks: readonly Click[] };
+
+interface Samples {
+  /** Sampling frequency of both mono PCM buffers, in Hz. */
+  readonly sampleRate: number;
+  /** Normalized mono PCM, up to one second. */
+  readonly regular: Float32Array;
+  /** Defaults to the regular sample at full volume, with quieter regular clicks. */
+  readonly accent?: Float32Array;
+}
+
 export type BeatUnit =
   | 'whole'
   | 'half'
@@ -40,47 +51,24 @@ type Practice =
 
 type Pattern = readonly Beat[];
 
-type MeterOptions =
-  | {
-      /** A written meter, additive grouping or full loop, e.g. ['4/4', '2+2+3/8']. */
-      timeSignature?: string | readonly string[];
-      /** Note value counted by BPM. It must divide every bar into whole pulses. */
-      beatUnit?: BeatUnit;
-      /** One entry per pulse, or one pattern per bar in a sequence. */
-      pattern?: Pattern | readonly Pattern[];
-      beats?: never;
-      alternateBeats?: never;
-    }
-  | {
-      timeSignature?: string | readonly string[];
-      beatUnit?: BeatUnit;
-      pattern?: never;
-      /** @deprecated Use pattern for accents and rests. */
-      beats: Pattern;
-      alternateBeats?: never;
-    }
-  | {
-      timeSignature?: never;
-      beatUnit?: never;
-      pattern?: never;
-      /** @deprecated Use timeSignature for meter and pattern for accents. */
-      beats?: number | Pattern;
-      /** @deprecated Pass the entire repeating sequence in timeSignature. */
-      alternateBeats?: number | readonly number[];
-    };
-
 /** Shared by createMetronome() and useMetronome(). */
-export type MetronomeOptions = MeterOptions & {
+export interface MetronomeOptions {
+  /** A written meter, additive grouping or full loop, e.g. ['4/4', '2+2+3/8']. */
+  timeSignature?: string | readonly string[];
+  /** Note value counted by BPM. It must divide every bar into whole pulses. */
+  beatUnit?: BeatUnit;
+  /** One entry per pulse, or one pattern per bar. Use { clicks: [...] } for individual subdivisions. */
+  pattern?: Pattern | readonly Pattern[];
   /** Beats per minute, from 20 to 400. Defaults to 120. */
   bpm?: number;
-  /** Clicks per beat, including the beat itself. Use 1–4. Defaults to 1, or 2 with swing. Named presets are legacy. */
-  subdivision?: Subdivision | 'swing' | 'shuffle';
+  /** Clicks per beat, including the beat itself. Defaults to 1, or 2 with swing. */
+  subdivision?: Subdivision;
   /** First share of each pair, from 0.5 to 0.75. Use 2 / 3 for shuffle. */
   swing?: number;
   /** Evenly spaced clicks of a second voice per bar, from 2 to 16. */
-  crossBeats?: number;
-  /** Main click timbre. Defaults to 'sine'. */
-  sound?: 'sine' | 'wood' | 'bell';
+  polyrhythm?: number;
+  /** Main click preset or mono PCM samples. Defaults to 'sine'. */
+  sound?: 'sine' | 'wood' | 'bell' | Samples;
   /** Linear gain from 0 to 1. Defaults to 1. */
   volume?: number;
   /** Full bars of audible pulses before bar one. Applied on start. */
@@ -89,13 +77,12 @@ export type MetronomeOptions = MeterOptions & {
   durationBars?: number;
   /** Combine gaps, tempo steps and random omissions. Omit for steady time. */
   practice?: Practice;
-};
+}
 
-/** An omitted key leaves the setting alone. Explicit undefined restores its default. */
-type Patch<T> = T extends unknown
-  ? { [K in keyof T]?: T[K] | undefined }
-  : never;
-export type Changes = Patch<MetronomeOptions>;
+/** Explicit undefined restores the default. */
+export type Changes = {
+  [K in keyof MetronomeOptions]?: MetronomeOptions[K] | undefined;
+};
 
 interface CurrentMeter {
   /** Current tempo, including training steps. */
@@ -105,7 +92,7 @@ interface CurrentMeter {
   /** Note value counted by BPM in this bar. */
   readonly beatUnit: BeatUnit;
   /** Ordered pattern in the current bar. */
-  readonly beats: readonly Beat[];
+  readonly pattern: Pattern;
   /** Actual clicks per beat, including the pulse itself. */
   readonly subdivision: Subdivision;
 }

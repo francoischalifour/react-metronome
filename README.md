@@ -54,31 +54,33 @@ Supply one entry per BPM pulse. In a single bar of `'4/4'`, use `['silent', 'reg
 
 For a loop, pass one array per bar in order. With `timeSignature: ['2/4', '2/4']`, the pattern `[['accent', 'silent'], ['regular', 'accent']]` plays three clicks over four beats. Changes to pulse count take effect on the next downbeat.
 
-Existing exercises can still use `beats` for a count or first-bar pattern and `alternateBeats` for later bar lengths. Clear these before changing to `pattern`.
+To play just the offbeat, use `{ clicks: ['silent', 'accent'] }` for that pulse with `subdivision: 2`. Supply exactly one value per subdivision. Explicit clicks follow swing and use the full regular or accent sound. The returned `pattern` describes the current bar.
 
 ### subdivision
 
 > `1 | 2 | 3 | 4` | defaults to `1`, or `2` with `swing`
 
-Integers from `1` to `4` divide each beat evenly. For compatibility, `'swing'` and `'shuffle'` still select two clicks with a swing value of `0.6` and `2 / 3` respectively.
+Integers from `1` to `4` divide each beat evenly. Use `swing` to change the spacing within each pair.
 
 ### swing
 
 > `number` | optional
 
-Set the fraction of each pair before the second click, from `0.5` (straight) to `0.75`. Use `0.6` for 60/40 or `2 / 3` for an exact shuffle. Set `subdivision` to `2` (the default with swing) or `4` to swing eighths or sixteenths respectively when the beat is a quarter note. An explicit `swing` overrides the named subdivision presets.
+Set the fraction of each pair before the second click, from `0.5` (straight) to `0.75`. Use `0.6` for 60/40 or `2 / 3` for an exact shuffle. Set `subdivision` to `2` (the default with swing) or `4` to swing eighths or sixteenths respectively when the beat is a quarter note.
 
-### crossBeats
+### polyrhythm
 
 > `number` | optional
 
-Layer a higher voice over the beat pattern. It plays `2` to `16` evenly spaced clicks per bar, starting on beat one. For a 3:2 polyrhythm, set `crossBeats` to `3` and `beats` to `2`. Muting an individual beat leaves the second voice playing.
+Layer a higher voice over the beat pattern. It plays `2` to `16` evenly spaced clicks per bar, starting on beat one. For a 3:2 polyrhythm, use `timeSignature: '2/4'` and `polyrhythm: 3`. Muting an individual beat leaves the second voice playing.
 
 ### sound
 
-> `'sine' | 'wood' | 'bell'` | defaults to `'sine'`
+> `'sine' | 'wood' | 'bell' | { sampleRate: number, regular: Float32Array, accent?: Float32Array }` | defaults to `'sine'`
 
-Choose a pure tone, a short wooden tick or a ringing bell for the main voice.
+Choose a pure tone, a short wooden tick or a ringing bell. For a custom click, pass mono PCM such as `{ sampleRate: buffer.sampleRate, regular: buffer.getChannelData(0) }` from a decoded audio buffer.
+
+Each sample can last up to one second, with values from −1 to 1 at 8,000 to 192,000 Hz. Both samples share the source rate. Without a separate `accent`, accents play the regular sample at full level and regular clicks play at 65%. Long tails fade before the next subdivision. Reuse the same sound object across renders and pass a new one to change samples.
 
 ### countInBars
 
@@ -108,7 +110,7 @@ Bar counts are integers from `1` to `64`. The step is a positive integer up to `
 
 > `number` | defaults to `1`
 
-Gain from `0` (silent) to `1` (full amplitude). Clicks between beats play at half the amplitude of the main beats.
+Gain from `0` (silent) to `1` (full amplitude). Automatic clicks between beats play at half the amplitude of the main beats.
 
 ## Return value
 
@@ -120,7 +122,7 @@ Gain from `0` (silent) to `1` (full amplitude). Clicks between beats play at hal
 | `countInRemaining` | Count-in bars left, including the current one. Zero during practice. |
 | `bar`              | Exercise bar starting at `1`. Zero during count-in.                  |
 | `bpm`              | Current tempo, including training steps.                             |
-| `beats`            | Ordered beat pattern in the current bar.                             |
+| `pattern`          | Ordered beat pattern in the current bar.                             |
 | `subdivision`      | Clicks per beat in the current bar.                                  |
 | `isGap`            | Whether the current bar is a scheduled silent bar.                   |
 | `beat`             | Beat in the bar, starting at `1`.                                    |

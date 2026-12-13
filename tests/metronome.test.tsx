@@ -18,25 +18,29 @@ test('renders on the server without audio and validates settings', () => {
   expect(renderToString(<Server />)).toBe('<b>stopped</b>');
   const invalidOptions: Record<string, unknown>[] = [
     { bpm: NaN },
+    { timeSignature: '1/4', subdivision: 2, pattern: [{ clicks: ['accent'] }] },
+    { sound: { sampleRate: 48000, regular: new Float32Array() } },
+    { sound: { sampleRate: 48000, regular: new Float32Array([NaN]) } },
+    { sound: { sampleRate: 0, regular: new Float32Array([0]) } },
     { countInBars: -1 },
     { durationBars: 0 },
     { timeSignature: ['4/4', '3/4'], pattern: [['accent']] },
     { timeSignature: ['1/4', '3/4'], pattern: [['accent'], ['regular']] },
     { timeSignature: '3/4', beatUnit: 'half' },
     { bpm: 0 },
-    { beats: 2.5 },
+    { timeSignature: '2.5/4' },
     { timeSignature: '3/5' },
     { timeSignature: [] },
     { timeSignature: ['4/4', '2+0/8'] },
-    { timeSignature: '6/8', beats: ['accent'] },
+    { timeSignature: '6/8', pattern: ['accent'] },
     { timeSignature: '7/8', beatUnit: 'dotted-quarter' },
-    { beats: [] },
+    { pattern: [] },
     { practice: { playBars: 1, silentBars: 0 } },
     { practice: { everyBars: 2, stepBpm: 0, targetBpm: 120 } },
     { subdivision: 5 },
     { subdivision: 3, swing: 0.6 },
     { swing: 0.76 },
-    { alternateBeats: [4, 0, 3] },
+    { timeSignature: ['4/4', '0/4', '3/4'] },
     {
       practice: {
         playBars: 4,
@@ -56,13 +60,17 @@ test('renders on the server without audio and validates settings', () => {
 test('the core patches options atomically without opening audio', async () => {
   const { createMetronome } = await import('@francoischalifour/metronome');
   const beats: ('accent' | 'silent')[] = ['accent', 'silent', 'silent'];
-  const player = createMetronome({ bpm: 90, beats });
+  const player = createMetronome({
+    bpm: 90,
+    timeSignature: '3/4',
+    pattern: beats,
+  });
   beats[0] = 'silent';
-  expect(player.getSnapshot().beats).toEqual(['accent', 'silent', 'silent']);
+  expect(player.getSnapshot().pattern).toEqual(['accent', 'silent', 'silent']);
   player.configure({ bpm: 100 });
-  expect(player.getSnapshot().beats).toEqual(['accent', 'silent', 'silent']);
-  player.configure({ beats: undefined });
-  expect(player.getSnapshot().beats).toHaveLength(4);
+  expect(player.getSnapshot().pattern).toEqual(['accent', 'silent', 'silent']);
+  player.configure({ timeSignature: undefined, pattern: undefined });
+  expect(player.getSnapshot().pattern).toHaveLength(4);
   expect(() => player.configure({ bpm: 500 })).toThrow(RangeError);
   expect(player.getSnapshot()).toMatchObject({ status: 'stopped', bpm: 100 });
 });
@@ -170,7 +178,7 @@ test.each([
     const page = await offlinePage(3);
     await page.evaluate(options => window.app.render(options), {
       bpm: 120,
-      beats,
+      timeSignature: beats + '/4',
       subdivision,
     });
     const clicks = await listen(page);
@@ -302,7 +310,7 @@ test('ignores a stale resume rejection after cancellation', async () => {
 test('keeps fractional tempo within a millisecond over two minutes', async () => {
   const page = await offlinePage(120);
   await page.evaluate(() =>
-    window.app.render({ bpm: 137.5, beats: 7, subdivision: 4 })
+    window.app.render({ bpm: 137.5, timeSignature: '7/4', subdivision: 4 })
   );
   const clicks = await listen(page);
   expect(clicks).toHaveLength(1100);
@@ -330,7 +338,7 @@ test('recovers the current position after a stall without replaying missed pulse
     '2.2',
   ]);
   await page.evaluate(() =>
-    window.app.render({ bpm: 120, beats: 1, subdivision: 1 })
+    window.app.render({ bpm: 120, timeSignature: '1/4', subdivision: 1 })
   );
   await page.evaluate(async () => {
     const paused = window.offline.suspend(1.5);
@@ -398,7 +406,8 @@ test.each([44100, 48000, 96000])(
     await page.evaluate(() =>
       window.app.render({
         bpm: 400,
-        beats: ['regular'],
+        timeSignature: '1/4',
+        pattern: ['regular'],
         subdivision: 4,
         volume: 0.5,
       })
@@ -418,7 +427,7 @@ test.each([44100, 48000, 96000])(
 test('volume zero silences all pulses without stopping the clock', async () => {
   const page = await offlinePage(4);
   await page.evaluate(() =>
-    window.app.render({ bpm: 20, beats: 16, volume: 0 })
+    window.app.render({ bpm: 20, timeSignature: '16/4', volume: 0 })
   );
   expect(await listen(page)).toHaveLength(0);
   await page.getByText('2.1', { exact: true }).waitFor();
@@ -470,7 +479,7 @@ test.each([
   {
     name: 'backbeats with quiet downbeats and their subdivisions',
     options: {
-      beats: ['silent', 'regular', 'silent', 'regular'],
+      pattern: ['silent', 'regular', 'silent', 'regular'],
       subdivision: 2,
     },
     seconds: 2,
@@ -478,14 +487,14 @@ test.each([
   },
   {
     name: 'two bars in, one bar out',
-    options: { beats: 1, practice: { playBars: 2, silentBars: 1 } },
+    options: { timeSignature: '1/4', practice: { playBars: 2, silentBars: 1 } },
     seconds: 3,
     times: [0, 0.5, 1.5, 2],
   },
   {
     name: 'tempo increases capped at the target',
     options: {
-      beats: 1,
+      timeSignature: '1/4',
       practice: { everyBars: 2, stepBpm: 60, targetBpm: 200 },
     },
     seconds: 2.5,
@@ -494,7 +503,7 @@ test.each([
   {
     name: 'a descending tempo exercise',
     options: {
-      beats: 1,
+      timeSignature: '1/4',
       practice: { everyBars: 1, stepBpm: 30, targetBpm: 60 },
     },
     seconds: 3,
@@ -518,7 +527,8 @@ test('accents 7/8 in groups of two, two and three', async () => {
   const page = await offlinePage(4);
   await page.evaluate(() =>
     window.app.render({
-      beats: [
+      timeSignature: '7/8',
+      pattern: [
         'accent',
         'regular',
         'accent',
@@ -538,13 +548,13 @@ test('accents 7/8 in groups of two, two and three', async () => {
 
 test('finishes the second bar of four before switching to three', async () => {
   const page = await offlinePage(6);
-  await page.evaluate(() => window.app.render({ beats: 4 }));
+  await page.evaluate(() => window.app.render({ timeSignature: '4/4' }));
   await page.getByText('Start').click();
   await page.evaluate(async () => {
     const paused = window.offline.suspend(2.1);
     window.rendered = window.offline.startRendering();
     await paused;
-    window.app.render({ beats: 3 });
+    window.app.render({ timeSignature: '3/4' });
     await OfflineAudioContext.prototype.resume.call(window.offline);
   });
   const clicks = await listen(page);
@@ -560,14 +570,20 @@ test('finishes the second bar of four before switching to three', async () => {
 test('keeps the gap on schedule when the next bar gets shorter', async () => {
   const page = await offlinePage(3);
   await page.evaluate(() =>
-    window.app.render({ beats: 2, practice: { playBars: 1, silentBars: 1 } })
+    window.app.render({
+      timeSignature: '2/4',
+      practice: { playBars: 1, silentBars: 1 },
+    })
   );
   await page.getByText('Start').click();
   await page.evaluate(async () => {
     const paused = window.offline.suspend(0.75);
     window.rendered = window.offline.startRendering();
     await paused;
-    window.app.render({ beats: 1, practice: { playBars: 1, silentBars: 1 } });
+    window.app.render({
+      timeSignature: '1/4',
+      practice: { playBars: 1, silentBars: 1 },
+    });
     await OfflineAudioContext.prototype.resume.call(window.offline);
   });
   const clicks = await listen(page);
@@ -578,7 +594,7 @@ test('keeps the gap on schedule when the next bar gets shorter', async () => {
 test.each([
   {
     name: 'the fastest swung sixteenths at a bar boundary',
-    options: { bpm: 400, beats: 1, subdivision: 4, swing: 0.75 },
+    options: { bpm: 400, timeSignature: '1/4', subdivision: 4, swing: 0.75 },
     seconds: 0.18,
     times: [0, 0.05625, 0.075, 0.13125, 0.15],
   },
@@ -597,7 +613,7 @@ test.each([
   {
     name: 'a tempo step as the click returns after two silent bars',
     options: {
-      beats: 1,
+      timeSignature: '1/4',
       practice: {
         playBars: 4,
         silentBars: 2,
@@ -612,7 +628,7 @@ test.each([
   {
     name: 'a tempo step inside a gap',
     options: {
-      beats: 1,
+      timeSignature: '1/4',
       practice: {
         playBars: 1,
         silentBars: 2,
@@ -632,25 +648,25 @@ test.each([
   },
   {
     name: 'swing eighths',
-    options: { subdivision: 'swing' },
+    options: { subdivision: 2, swing: 0.6 },
     seconds: 1,
     times: [0, 0.3, 0.5, 0.8],
   },
   {
     name: 'triplet shuffle',
-    options: { subdivision: 'shuffle' },
+    options: { subdivision: 2, swing: 2 / 3 },
     seconds: 1,
     times: [0, 1 / 3, 0.5, 5 / 6],
   },
   {
     name: 'three over two',
-    options: { beats: 2, crossBeats: 3 },
+    options: { timeSignature: '2/4', polyrhythm: 3 },
     seconds: 1.1,
     times: [0, 1 / 3, 0.5, 2 / 3, 1],
   },
   {
     name: 'four over three',
-    options: { beats: 3, crossBeats: 4 },
+    options: { timeSignature: '3/4', polyrhythm: 4 },
     seconds: 1.6,
     times: [0, 0.375, 0.5, 0.75, 1, 1.125, 1.5],
   },
@@ -715,7 +731,9 @@ test('repeats 4, 4, 3, 5 without changing the pulse', async () => {
 
 test('alternates three and four beats while keeping a steady quarter note', async () => {
   const page = await offlinePage(5.25);
-  await page.evaluate(() => window.app.render({ beats: 3, alternateBeats: 4 }));
+  await page.evaluate(() =>
+    window.app.render({ timeSignature: ['3/4', '4/4'] })
+  );
   const clicks = await listen(page);
   expect(clicks).toHaveLength(11);
   expect(
@@ -742,7 +760,7 @@ test('changing the target while accelerating keeps the tempo already reached', a
   const page = await offlinePage(1.3);
   await page.evaluate(() =>
     window.app.render({
-      beats: 1,
+      timeSignature: '1/4',
       practice: { stepBpm: 60, everyBars: 1, targetBpm: 240 },
     })
   );
@@ -752,7 +770,7 @@ test('changing the target while accelerating keeps the tempo already reached', a
     window.rendered = window.offline.startRendering();
     await paused;
     window.app.render({
-      beats: 1,
+      timeSignature: '1/4',
       practice: { stepBpm: 60, everyBars: 1, targetBpm: 200 },
     });
     await OfflineAudioContext.prototype.resume.call(window.offline);
@@ -766,13 +784,15 @@ test('changing the target while accelerating keeps the tempo already reached', a
 
 test('a live timbre change preserves the next cross-rhythm attack', async () => {
   const page = await offlinePage(1);
-  await page.evaluate(() => window.app.render({ beats: 2, crossBeats: 3 }));
+  await page.evaluate(() =>
+    window.app.render({ timeSignature: '2/4', polyrhythm: 3 })
+  );
   await page.getByText('Start').click();
   await page.evaluate(async () => {
     const paused = window.offline.suspend(0.2);
     window.rendered = window.offline.startRendering();
     await paused;
-    window.app.render({ beats: 2, crossBeats: 3, sound: 'wood' });
+    window.app.render({ timeSignature: '2/4', polyrhythm: 3, sound: 'wood' });
     await OfflineAudioContext.prototype.resume.call(window.offline);
   });
   const clicks = await listen(page);
@@ -794,7 +814,7 @@ test('tempo patches retain the pulse and pattern until explicitly cleared', asyn
     bpm: 92,
     timeSignature: '4/4',
     beatUnit: 'half',
-    beats: ['silent', 'accent'],
+    pattern: ['silent', 'accent'],
   });
   expect(() => player.configure({ bpm: 80, timeSignature: '3/4' })).toThrow(
     RangeError
@@ -803,7 +823,7 @@ test('tempo patches retain the pulse and pattern until explicitly cleared', asyn
   expect(player.getSnapshot()).toMatchObject({
     bpm: 92,
     beatUnit: 'quarter',
-    beats: ['accent', 'regular', 'regular', 'regular'],
+    pattern: ['accent', 'regular', 'regular', 'regular'],
   });
 });
 
@@ -916,3 +936,68 @@ test('removing React options resets the pulse, pattern, count-in and training', 
   ).toEqual([0, 4]);
   await page.close();
 });
+
+test('renders a two-bar son clave with rests and accents inside the pulse', async () => {
+  const page = await offlinePage(4);
+  await page.evaluate(() =>
+    window.app.render({
+      timeSignature: ['4/4', '4/4'],
+      subdivision: 2,
+      pattern: [
+        [
+          { clicks: ['accent', 'silent'] },
+          { clicks: ['silent', 'regular'] },
+          'silent',
+          { clicks: ['regular', 'silent'] },
+        ],
+        [
+          'silent',
+          { clicks: ['regular', 'silent'] },
+          { clicks: ['accent', 'silent'] },
+          'silent',
+        ],
+      ],
+    })
+  );
+  const clicks = await listen(page);
+  expect(clicks.map(click => Math.round(click.time * 4))).toEqual([
+    0, 3, 6, 10, 12,
+  ]);
+  expect(clicks.map(click => Math.round(click.hz / 440))).toEqual([
+    2, 1, 1, 1, 2,
+  ]);
+  await page.close();
+});
+
+test.each([44100, 48000])(
+  'plays custom samples at their original pitch on a %i Hz device',
+  async rate => {
+    const page = await offlinePage(1, rate);
+    await page.evaluate(() => {
+      const sampleRate = 24000;
+      function tone(hz: number) {
+        return Float32Array.from(
+          { length: 1200 },
+          (_, i) => 0.8 * Math.sin((2 * Math.PI * hz * i) / sampleRate)
+        );
+      }
+      const sound = { sampleRate, regular: tone(600), accent: tone(1200) };
+      window.app.render({
+        timeSignature: '2/4',
+        subdivision: 2,
+        swing: 0.6,
+        sound,
+        pattern: [{ clicks: ['silent', 'accent'] }, 'regular'],
+      });
+      sound.regular.fill(0);
+    });
+    const clicks = await listen(page);
+    expect(clicks).toHaveLength(3);
+    clicks.forEach(({ time, hz, peak }, i) => {
+      expect(time).toBeCloseTo([0.3, 0.5, 0.8][i]!, 3);
+      expect(hz).toBeCloseTo(i === 0 ? 1200 : 600, -1);
+      expect(peak).toBeCloseTo(i === 2 ? 0.4 : 0.8, 1);
+    });
+    await page.close();
+  }
+);

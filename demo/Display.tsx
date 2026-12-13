@@ -1,6 +1,6 @@
 import type { useMetronome } from '@francoischalifour/react-metronome';
 
-import type { Pattern } from './sessions';
+import { pulse, type Pattern } from './sessions';
 
 interface DisplayProps {
   beats: Pattern;
@@ -52,9 +52,9 @@ export function Display({
         {beats.map((sound, i) => (
           <button
             type="button"
-            className={`pulses ${sound}`}
+            className={`pulses ${pulse(sound)}`}
             key={i}
-            aria-label={`Beat ${i + 1}, ${sound}`}
+            aria-label={`Beat ${i + 1}, ${pulse(sound)}`}
             aria-disabled={pending || !!countInRemaining}
             onClick={() => {
               if (!pending && !countInRemaining) onBeat(i);

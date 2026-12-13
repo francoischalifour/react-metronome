@@ -2,7 +2,6 @@ import { useEffect, useEffectEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 
 import {
-  bar,
   beatUnits,
   countIns,
   sessionLengths,
@@ -12,7 +11,7 @@ import {
   durations,
   patterns,
   patternSettings,
-  polyrhythm,
+  ratioSettings,
   ratios,
   steps,
   valid,
@@ -32,7 +31,7 @@ interface Controls {
     isGap: boolean;
     timeSignature: string;
     beatUnit: string;
-    beats: Pattern;
+    pattern: Pattern;
     countInRemaining: number;
     subdivision: number;
     error?: string;
@@ -76,20 +75,7 @@ const fields = {
     description:
       'One entry per pulse, or one pattern per bar. A preset name loads the whole rhythm.',
   },
-  beats: {
-    description:
-      'Count or an ordered pattern of beats. With a polyrhythm, supply one beat per base pulse.',
-    oneOf: [
-      integer(1, 12),
-      {
-        type: 'array',
-        minItems: 1,
-        maxItems: 12,
-        items: { enum: ['accent', 'regular', 'silent'] },
-      },
-    ],
-  },
-  subdivision: { enum: [1, 2, 3, 4, 'swing', 'shuffle'] },
+  subdivision: { enum: [1, 2, 3, 4] },
   swing: {
     type: 'number',
     minimum: 0.5,
@@ -171,7 +157,7 @@ const tools = [
   {
     name: 'configure_metronome',
     description:
-      'Apply settings together without starting playback. Omitted values stay unchanged. Choose a built-in pattern or specify beats and an optional polyrhythm. Polyrhythm and alternating bars are exclusive.',
+      'Apply settings together without starting playback. Omitted values stay unchanged. Choose a built-in pattern or specify a pattern and an optional polyrhythm. Polyrhythm and alternating bars are exclusive.',
     inputSchema: { ...object(fields), minProperties: 1 },
   },
   {
@@ -261,7 +247,6 @@ function isPractice(
 function configure(session: Controls['session'], input: Input) {
   const {
     pattern,
-    beats,
     polyrhythm: ratio,
     durationBars,
     timeSignature,
@@ -273,10 +258,7 @@ function configure(session: Controls['session'], input: Input) {
   } = input;
   check(Object.keys(input).length, 'Specify a setting to change.');
   const layered = ratio !== undefined && ratio !== 'off';
-  check(
-    pattern === undefined || (beats === undefined && !layered),
-    'Choose one base rhythm.'
-  );
+  check(typeof pattern !== 'string' || !layered, 'Choose one base rhythm.');
   const next = { ...session.settings };
   if (timeSignature !== undefined || beatUnit !== undefined) {
     check(
@@ -294,47 +276,19 @@ function configure(session: Controls['session'], input: Input) {
     check(beatUnit == null || unit, 'Unknown beat unit.');
     Object.assign(next, meterSettings(meter, unit));
   }
+  if (ratio !== undefined) {
+    check(
+      typeof ratio === 'string' && fields.polyrhythm.enum.includes(ratio),
+      'Unknown polyrhythm.'
+    );
+    Object.assign(next, ratioSettings(ratio));
+  }
   if (Array.isArray(pattern)) {
     next.pattern = Array.isArray(pattern[0]) ? pattern : [pattern];
   } else if (pattern !== undefined) {
     const selected = patterns.find(p => p.name === pattern);
     check(selected, 'Unknown pattern.');
     Object.assign(next, patternSettings(selected));
-  }
-  if (ratio !== undefined) {
-    check(
-      typeof ratio === 'string' && fields.polyrhythm.enum.includes(ratio),
-      'Unknown polyrhythm.'
-    );
-    Object.assign(next, polyrhythm(ratio));
-  }
-  if (beats !== undefined) {
-    const baseLength = next.pattern[0]!.length;
-    let first: Pattern;
-    if (typeof beats === 'number') {
-      check(
-        Number.isInteger(beats) && beats >= 1 && beats <= 12,
-        'Expected 1 to 12 beats.'
-      );
-      first = bar(beats);
-    } else {
-      check(Array.isArray(beats), 'Expected a beat count or array.');
-      first = beats;
-    }
-    check(
-      !layered || first.length === baseLength,
-      'Beat count must match the polyrhythm base.'
-    );
-    if (!layered) next.crossBeats = undefined;
-    if (first.length !== baseLength) {
-      check(
-        timeSignature === undefined && beatUnit === undefined,
-        'Beat pattern must match the meter.'
-      );
-      next.timeSignature = first.length + '/4';
-      next.beatUnit = undefined;
-      next.pattern = [first];
-    } else next.pattern = [first, ...next.pattern.slice(1)];
   }
   if (practice !== undefined) {
     check(
@@ -366,10 +320,6 @@ function configure(session: Controls['session'], input: Input) {
     next.durationBars = durationBars ?? undefined;
     if (durationBars) next.minutes = 0;
   } else if (patch.minutes !== undefined) next.durationBars = undefined;
-  if (patch.subdivision === 'swing' || patch.subdivision === 'shuffle') {
-    patch.swing ??= patch.subdivision === 'swing' ? 0.6 : 2 / 3;
-    patch.subdivision = 2;
-  }
   Object.assign(next, patch);
   check(
     valid(next) && durations.includes(next.minutes),
@@ -452,13 +402,12 @@ export function useWebMCP(controls: Controls) {
               flushSync(() => apply(tool, input, read()));
             const { session, playback, elapsedRef } = read();
             const { settings, shortcuts, presets, stored } = session;
-            const { crossBeats, ...base } = settings;
+            const { polyrhythm, ...base } = settings;
             return {
               settings: {
                 ...base,
-                beats: base.pattern[0],
-                polyrhythm: crossBeats
-                  ? crossBeats + ':' + base.pattern[0]!.length
+                polyrhythm: polyrhythm
+                  ? polyrhythm + ':' + base.pattern[0]!.length
                   : 'off',
               },
               shortcuts,

@@ -40,7 +40,7 @@ function read(snapshot: MetronomeSnapshot) {
   // @ts-expect-error Playback state belongs to the engine.
   snapshot.bpm = 90;
   // @ts-expect-error Patterns are read-only even when the input was mutable.
-  snapshot.beats[0] = 'silent';
+  snapshot.pattern[0] = 'silent';
 }
 
 const player = createMetronome(exercise, read);
@@ -48,7 +48,8 @@ expectType<Metronome>(player);
 read(player.getSnapshot());
 player.configure({ timeSignature: '6/8', beatUnit: 'eighth', subdivision: 3 });
 player.configure({
-  beats: ['accent', 'silent'],
+  timeSignature: '2/4',
+  pattern: ['accent', 'silent'],
   practice: { omitProbability: 0.2 },
 });
 expectType<typeof createMetronome>(core.createMetronome);
@@ -67,7 +68,7 @@ expectType<typeof useExercise>(useMetronome);
 // @ts-expect-error The signature already specifies the number of pulses.
 createMetronome({ timeSignature: '6/8', beats: 6 });
 player.configure({ beatUnit: 'eighth', practice: undefined });
-// @ts-expect-error A sequence and legacy alternate bars cannot coexist.
+// @ts-expect-error Sequences use timeSignature.
 player.configure({ timeSignature: ['4/4', '3/4'], alternateBeats: 5 });
 // @ts-expect-error Only one through four clicks per beat are supported.
 createMetronome({ subdivision: 5 });
@@ -94,7 +95,24 @@ createMetronome(loop).configure({
   pattern: undefined,
   durationBars: undefined,
 });
-// @ts-expect-error Use one source of accents.
-createMetronome({ beats: 4, pattern: ['accent'] });
+// @ts-expect-error Swing is independent of the number of clicks.
+createMetronome({ subdivision: 'shuffle' });
+// @ts-expect-error The current bar is named pattern on both APIs.
+expectType<unknown>(player.getSnapshot().beats);
+// @ts-expect-error Use polyrhythm for the second voice.
+player.configure({ crossBeats: 3 });
 // @ts-expect-error Invalid articulation in a later bar.
 player.configure({ pattern: [['regular'], ['loud']] });
+
+const syncopation = {
+  timeSignature: '2/4',
+  subdivision: 2,
+  polyrhythm: 3,
+  pattern: [{ clicks: ['silent', 'accent'] }, 'regular'],
+  sound: { sampleRate: 48000, regular: new Float32Array([0, 1, 0]) },
+} as const satisfies HookOptions;
+createMetronome(syncopation);
+// @ts-expect-error Samples must carry their source rate.
+player.configure({ sound: { regular: new Float32Array(10) } });
+// @ts-expect-error An explicit subdivision uses the same articulation names.
+createMetronome({ pattern: [{ clicks: ['soft', 'accent'] }] });

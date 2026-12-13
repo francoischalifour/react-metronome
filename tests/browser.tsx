@@ -39,7 +39,7 @@ function App(options: MetronomeOptions) {
 }
 
 const initialOptions = {
-  beats: 5,
+  timeSignature: '5/4',
   subdivision: 3,
   bpm: 120,
 } satisfies MetronomeOptions;
