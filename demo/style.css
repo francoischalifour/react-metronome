@@ -13,7 +13,7 @@ body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
   color: var(--ink);
-  background: radial-gradient(ellipse at 50% 20%, #fafafa, #dedede);
+  background: #e3e3e3;
   font:
     500 16px/1.35 -apple-system,
     BlinkMacSystemFont,
@@ -23,7 +23,7 @@ body {
 }
 main,
 dialog {
-  background: linear-gradient(155deg, #f8f8f8, #e8e8e8);
+  background: linear-gradient(145deg, #f8f8f8, #e5e5e5);
   border: 1px solid #c6c6c6;
   border-radius: 24px;
   box-shadow:
@@ -34,7 +34,7 @@ dialog {
     0 24px 48px -16px #0002;
 }
 main {
-  width: min(560px, 100% - 32px);
+  width: min(508px, 100% - 32px);
   margin: 32px auto 16px;
   padding: clamp(16px, 5vw, 32px);
 }
@@ -50,7 +50,6 @@ footer,
 a,
 button,
 section,
-.screen,
 .meter,
 .pulses,
 dialog label,
@@ -99,18 +98,18 @@ select {
 }
 button,
 select {
-  border: 1px solid #858585;
-  border-radius: 9px;
-  --lip: #c3c3c3;
-  --rim: #888;
+  border: 0;
+  border-radius: 12px;
+  --lip: #c6c6c6;
   --shine: white;
-  background: linear-gradient(#fff, #f0f0f0);
+  background: linear-gradient(165deg, #fff, #eee);
   box-shadow:
-    inset 0 2px 1px var(--shine),
-    inset 0 -1px 1px #0001,
+    inset 0 2px 2px var(--shine),
+    inset 0 -1px 2px #0001,
+    0 1px 1px #0002,
     0 3px var(--lip),
-    0 4px var(--rim),
-    0 6px 6px -2px #0003;
+    0 5px 5px -2px #0004,
+    0 9px 14px -5px #0002;
 }
 button {
   justify-content: center;
@@ -129,126 +128,179 @@ button[aria-disabled='true'] {
 }
 
 .display {
-  background:
-    linear-gradient(115deg, #ffffff0d, transparent 46%),
-    linear-gradient(#111, #1d1d1d);
-  text-shadow: 0 0 6px #fff3;
-  color: #fafafa;
-  border-radius: 12px;
-  padding: clamp(16px, 4vw, 26px);
-  font: 600 14px/1.25 var(--mono);
+  font: 600 12px/1.3 var(--mono);
   text-transform: uppercase;
-  box-shadow:
-    inset 0 3px 8px #000c,
-    inset 0 0 0 2px #111,
-    0 -2px 1px #888,
-    0 2px 1px white;
-}
-.screen {
-  align-items: flex-end;
-  gap: 10px;
-}
-.digits {
-  width: 44%;
-  margin-left: -1.2%;
-}
-.bpm {
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
 .info {
-  margin-left: auto;
-  display: grid;
-  align-self: stretch;
-  align-content: space-between;
-  text-align: right;
-  white-space: nowrap;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 .info output {
-  color: #ccc;
-  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.info output::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #888;
+  box-shadow:
+    inset 0 1px 2px #0004,
+    0 1px white;
+}
+.display:has(.active) output::before {
+  background: #181818;
 }
 .meter {
-  gap: clamp(4px, 1vw, 8px);
-  margin-top: 24px;
+  gap: 6px;
+  margin-top: 10px;
 }
 .pulses {
   gap: 1px;
   flex: 1;
 }
 .pulses i {
-  height: 12px;
-  background: #737373;
+  height: 8px;
+  background: #cdcdcd;
   box-shadow:
-    inset 0 1px 2px #0005,
-    0 1px #fff1;
+    inset 0 1px 2px #0003,
+    0 1px white;
   flex: 1;
   border-radius: 2px;
 }
 .pulses i.active {
-  background: white;
-  box-shadow: 0 0 8px #fff6;
+  background: var(--ink);
 }
-
 section {
-  gap: var(--gap);
-  margin-block: 24px 28px;
+  justify-content: space-between;
+  margin-block: 20px 26px;
 }
 section button {
-  width: 48px;
-  height: 46px;
+  width: clamp(44px, 12vw, 56px);
+  aspect-ratio: 1;
+  border-radius: 50%;
 }
-input[type='range'] {
-  touch-action: pan-y pinch-zoom;
-  margin: 0;
-  min-width: 0;
-  width: 100%;
-  height: 44px;
-  appearance: none;
+.dial {
+  position: relative;
+  touch-action: none;
   cursor: grab;
-  --rail: linear-gradient(#111, #444 80%, #fff);
-  --cap-height: 36px;
-  --cap-width: 24px;
-  --grip:
-    linear-gradient(90deg, transparent 45%, white 45% 55%, transparent 55%),
-    repeating-linear-gradient(
-      90deg,
-      #0003 0 1px,
-      #fff1 1px 2px,
-      transparent 2px 4px
-    ),
-    linear-gradient(#444, #191919);
-  --depth: inset 0 1px #555, 0 2px #111, 0 3px 4px #0004;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: min(65%, clamp(192px, 34dvh, 286px));
+  aspect-ratio: 1;
+  container-type: inline-size;
 }
-input[type='range']:active {
+.dial:active {
   cursor: grabbing;
-  --travel: 1px;
-  --depth: inset 0 1px #444, 0 1px 2px #0005;
 }
-section input[type='range'] {
+.dial::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -135deg,
+    #666 0deg 0.6deg,
+    transparent 0.6deg 5deg
+  );
+  mask:
+    radial-gradient(closest-side, transparent 93%, black 94%),
+    conic-gradient(from -135deg, black 270.6deg, transparent 271deg);
+  mask-composite: intersect;
+}
+.knob {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 84%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #fff;
   background:
-    var(--rail) center / 100% 7px no-repeat,
-    repeating-linear-gradient(to right, #898989 0 1px, transparent 1px 5%) left
-      top 4px/100% 6px no-repeat,
-    repeating-linear-gradient(to right, #898989 0 1px, transparent 1px 5%) left
-      bottom 4px/100% 6px no-repeat;
+    radial-gradient(
+      closest-side,
+      transparent 91%,
+      #0004 92%,
+      #fff6 93%,
+      transparent 95%
+    ),
+    conic-gradient(#888, #fafafa, #838383, #eee, #888);
+  box-shadow:
+    0 2px 3px #0005,
+    0 8px 10px -3px #0005,
+    0 18px 26px -8px #0004;
 }
-input::-webkit-slider-thumb {
-  appearance: none;
-  width: var(--cap-width);
-  height: var(--cap-height);
-  border-radius: 5px;
-  transform: translateY(var(--travel, 0px));
-  background: var(--grip);
-  box-shadow: var(--depth);
+.knob::before,
+.knob::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
 }
-input::-moz-range-thumb {
-  border: 0;
-  width: var(--cap-width);
-  height: var(--cap-height);
-  border-radius: 5px;
-  transform: translateY(var(--travel, 0px));
-  background: var(--grip);
-  box-shadow: var(--depth);
+.knob::before {
+  inset: 1%;
+  background: repeating-conic-gradient(
+    #0006 0 0.45deg,
+    #fff6 0.85deg,
+    #0003 1.5deg
+  );
+}
+.knob::after {
+  inset: 5%;
+  background: linear-gradient(145deg, #393939, #181818 72%);
+  box-shadow:
+    inset 0 1px 2px #ffffff57,
+    0 0 0 1px #111,
+    0 2px 4px #0008;
+}
+.knob i {
+  position: absolute;
+  inset: 8%;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+}
+.knob i::before {
+  content: '';
+  width: 3cqi;
+  height: 3cqi;
+  border-radius: 50%;
+  background: white;
+}
+.knob strong,
+.knob span {
+  position: relative;
+  z-index: 1;
+}
+.knob strong {
+  font-size: 26cqi;
+  line-height: 1.1;
+  letter-spacing: -0.06em;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.knob span {
+  font: 600 clamp(10px, 5cqi, 14px)/1.4 var(--mono);
+  letter-spacing: 0.12em;
+  color: #ccc;
+}
+.dial input[type='range'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+.dial:has(:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }
 .settings,
 .actions {
@@ -483,13 +535,47 @@ select {
 .volume input[type='range'] {
   grid-column: span 2;
   outline-offset: -1px;
-  --cap-width: 28px;
-  --cap-height: 30px;
   background:
-    var(--rail) center / 100% 7px no-repeat,
+    linear-gradient(#555, #999 70%, white) center / 100% 4px no-repeat,
     repeating-linear-gradient(90deg, #888 0 1px, transparent 1px 10%) center /
-      calc(100% - var(--cap-width)) 24px no-repeat,
-    linear-gradient(#888, #888) right 13px center / 1px 24px no-repeat;
+      calc(100% - var(--cap-width)) 18px no-repeat,
+    linear-gradient(#888, #888) right 11px center / 1px 18px no-repeat;
+  touch-action: pan-y pinch-zoom;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  appearance: none;
+  cursor: grab;
+  --cap-height: 30px;
+  --cap-width: 24px;
+  --grip:
+    linear-gradient(90deg, transparent 46%, #333 46% 54%, transparent 54%),
+    linear-gradient(145deg, white, #e1e1e1);
+  --depth: inset 0 1px white, 0 0 0 1px #0003, 0 2px #aaa, 0 4px 5px #0004;
+}
+.volume input[type='range']:active {
+  cursor: grabbing;
+  --travel: 1px;
+  --depth: inset 0 1px #444, 0 1px 2px #0005;
+}
+.volume input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--cap-width);
+  height: var(--cap-height);
+  border-radius: 5px;
+  transform: translateY(var(--travel, 0px));
+  background: var(--grip);
+  box-shadow: var(--depth);
+}
+.volume input::-moz-range-thumb {
+  border: 0;
+  width: var(--cap-width);
+  height: var(--cap-height);
+  border-radius: 5px;
+  transform: translateY(var(--travel, 0px));
+  background: var(--grip);
+  box-shadow: var(--depth);
 }
 .actions {
   border-top: 1px solid #ccc;
@@ -506,7 +592,6 @@ select {
   border-color: #111;
   --shine: #505050;
   --lip: #171717;
-  --rim: #080808;
 }
 [role='alert'] {
   margin-bottom: 0;
@@ -576,7 +661,7 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
   transform: translateY(3px);
   box-shadow:
     inset 0 1px 2px #0002,
-    0 1px var(--rim),
+    0 1px var(--lip),
     0 2px 3px #0002;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -603,7 +688,7 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
 @media (max-width: 559px), (max-height: 540px) and (max-width: 960px) {
   body {
     min-height: 100dvh;
-    background: linear-gradient(155deg, #f8f8f8, #e8e8e8);
+    background: linear-gradient(145deg, #f8f8f8, #e5e5e5);
     align-items: stretch;
   }
   #root {
@@ -627,11 +712,8 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
     justify-content: space-between;
     padding: clamp(14px, 4dvh, 36px) 5vw 16px;
   }
-  .display {
-    padding-block: clamp(16px, 10dvh - 42px, 44px);
-  }
-  .digits {
-    width: clamp(44%, 21dvh, 52%);
+  .dial {
+    width: min(calc(100% - 118px), 34dvh, 320px);
   }
   .settings {
     row-gap: clamp(12px, 7dvh - 28px, 36px);
@@ -641,14 +723,8 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
   .accent {
     font-size: clamp(11px, 3.2vw, 13px);
   }
-  .screen {
-    gap: 5px;
-  }
-  .meter {
-    margin-top: 18px;
-  }
   section {
-    margin-block: 18px 22px;
+    margin-block: 10px 14px;
   }
   select {
     padding-inline: 9px 24px;
@@ -683,19 +759,18 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
     --gap: 12px;
   }
   .display {
-    padding: clamp(10px, 2vw, 16px);
-    display: grid;
-    align-content: space-evenly;
-    font-size: 12px;
-  }
-  .screen {
-    gap: 6px;
-  }
-  .meter {
-    margin-top: 14px;
+    grid-row: 2;
+    align-self: center;
   }
   section {
     margin: 0;
+    grid-row: 1;
+  }
+  .dial {
+    width: min(calc(100% - 108px), 50dvh);
+  }
+  section button {
+    width: 44px;
   }
   .settings {
     grid-column: 2;
@@ -729,7 +804,12 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
   }
 }
 @media (forced-colors: active) {
-  input[type='range'],
+  section button,
+  .actions button,
+  dialog button,
+  select {
+    border: 1px solid ButtonText;
+  }
   .volume input[type='range'],
   select {
     appearance: auto;
@@ -741,11 +821,11 @@ button:not(.accent, footer > button, [aria-disabled='true']):active {
   .menu::after {
     display: none;
   }
-  .digits path[fill='currentColor'] {
-    fill: CanvasText;
+  .knob {
+    border: 2px solid CanvasText;
   }
-  .digits path:not([fill='currentColor']) {
-    fill: Canvas;
+  .knob i::before {
+    background: CanvasText;
   }
   .pulses i {
     border: 1px solid CanvasText;

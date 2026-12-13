@@ -419,6 +419,33 @@ test('playground shortcuts respect focus, native controls and the shortcut prefe
   await page.close();
 });
 
+test('turning the rim and dragging the readout adjust tempo without jumping', async () => {
+  const page = await browser.newPage();
+  await openPlayground(page);
+  const tempo = page.getByRole('slider', { name: /Tempo/ });
+  const box = await tempo.boundingBox();
+  if (!box) throw new Error('Missing tempo dial');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const radius = box.width * 0.32;
+  await page.mouse.click(x, y);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 10);
+  await page.mouse.up();
+  expect(await tempo.inputValue()).toBe('130');
+
+  // Turn clockwise across the angle discontinuity at nine o'clock.
+  await page.mouse.move(x - radius, y + radius);
+  await page.mouse.down();
+  await page.mouse.move(x - radius, y - radius, { steps: 8 });
+  await page.mouse.up();
+  expect(await tempo.inputValue()).toBe('220');
+  await page.keyboard.press('ArrowDown');
+  expect(await tempo.inputValue()).toBe('219');
+  await page.close();
+});
+
 test('the instrument fills the phone above the shortcuts and GitHub footer', async () => {
   const page = await browser.newPage({
     isMobile: true,

@@ -7,6 +7,7 @@ import { Shortcuts } from './Shortcuts';
 
 const minTempo = 30;
 const maxTempo = 300;
+const degreesPerBpm = 270 / (maxTempo - minTempo);
 const subdivisions = [
   'Quarter notes',
   'Eighth notes',
@@ -67,7 +68,6 @@ function App() {
       <main>
         <h1 className="sr-only">React Metronome</h1>
         <Display
-          tempo={tempo}
           beats={beats}
           division={division}
           beat={beat}
@@ -85,16 +85,11 @@ function App() {
               <path d="M3 12h18" stroke="currentColor" strokeWidth="2" />
             </svg>
           </button>
-          <input
-            aria-label="Tempo in beats per minute"
-            type="range"
-            min={minTempo}
-            max={maxTempo}
-            value={tempo}
-            aria-valuetext={`${tempo} BPM`}
-            onChange={event => {
+          <TempoDial
+            tempo={tempo}
+            onChange={value => {
               setMessage('');
-              setTempo(event.target.valueAsNumber);
+              setTempo(value);
             }}
           />
           <button
@@ -203,6 +198,89 @@ function App() {
         </a>
       </footer>
     </>
+  );
+}
+
+function TempoDial({
+  tempo,
+  onChange,
+}: {
+  tempo: number;
+  onChange: (value: number) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const drag = useRef<((x: number, y: number) => number) | null>(null);
+  const angle = (tempo - minTempo) * degreesPerBpm - 135;
+
+  function startDrag(event: React.PointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || event.button !== 0 || drag.current) return;
+    event.preventDefault();
+    input.current?.focus({ preventScroll: true });
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    const rect = target.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const { clientX, clientY } = event;
+
+    // Scrub the readout in a straight line or turn the outer ring.
+    if (Math.hypot(clientX - cx, clientY - cy) < rect.width * 0.3) {
+      drag.current = (x, y) => tempo + x - clientX + clientY - y;
+      return;
+    }
+    let previous: number | undefined = Math.atan2(clientY - cy, clientX - cx);
+    let value = tempo;
+    drag.current = (x, y) => {
+      // Angle is unstable near the center. Resume on the other side without a jump.
+      if (Math.hypot(x - cx, y - cy) < rect.width * 0.15) {
+        previous = undefined;
+        return value;
+      }
+      const current = Math.atan2(y - cy, x - cx);
+      const delta = current - (previous ?? current);
+      // Take the short arc across the atan2 discontinuity.
+      const radians = Math.atan2(Math.sin(delta), Math.cos(delta));
+      previous = current;
+      value = clampTempo(value + (radians * 180) / Math.PI / degreesPerBpm);
+      return value;
+    };
+  }
+
+  return (
+    <div
+      className="dial"
+      onPointerDown={startDrag}
+      onLostPointerCapture={event => {
+        if (event.isPrimary) drag.current = null;
+      }}
+      onPointerMove={event => {
+        if (
+          !event.isPrimary ||
+          !drag.current ||
+          !event.currentTarget.hasPointerCapture(event.pointerId)
+        )
+          return;
+        onChange(
+          clampTempo(Math.round(drag.current(event.clientX, event.clientY)))
+        );
+      }}
+    >
+      <div className="knob" aria-hidden="true">
+        <i style={{ transform: `rotate(${angle}deg)` }} />
+        <strong>{tempo}</strong>
+        <span>BPM</span>
+      </div>
+      <input
+        ref={input}
+        aria-label="Tempo in beats per minute"
+        type="range"
+        min={minTempo}
+        max={maxTempo}
+        value={tempo}
+        aria-valuetext={`${tempo} BPM`}
+        onChange={event => onChange(event.target.valueAsNumber)}
+      />
+    </div>
   );
 }
 

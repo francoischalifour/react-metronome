@@ -16,7 +16,7 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Open the URL printed by Bun. Tap a few beats to set the tempo or use the slider. Try five beats per bar with triplets and listen for the higher click every 15 pulses.
+Open the URL printed by Bun. Tap a few beats to set the tempo, turn the dial by its rim, or drag the number up or down. Use the minus and plus buttons for one-BPM changes. Try five beats per bar with triplets and listen for the higher click every 15 pulses.
 
 Press `?` or use the keyboard button to see or disable page shortcuts. With the page focused, use Space to play or stop, Escape to stop, and T to tap a tempo. The up and down arrows change the tempo by one BPM. Hold Shift for steps of ten. Focused buttons, sliders and native menus keep their usual keyboard behavior.
 
