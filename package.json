@@ -76,7 +76,7 @@
     ],
     "project": [
       "src/**/*.ts",
-      "demo/**/*.tsx",
+      "demo/**/*.ts*",
       "tests/**/*.ts*"
     ]
   }

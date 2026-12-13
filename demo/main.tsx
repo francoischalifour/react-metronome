@@ -1,4 +1,4 @@
-import { StrictMode, useRef, useState } from 'react';
+import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { useMetronome } from '../src/index';
@@ -6,6 +6,7 @@ import { Display } from './Display';
 import { RhythmSelect } from './RhythmSelect';
 import { Shortcuts } from './Shortcuts';
 import { TempoControls, clampTempo } from './TempoControls';
+import { useTapTempo } from './useTapTempo';
 
 function App() {
   const [tempo, setTempo] = useState(120);
@@ -14,9 +15,6 @@ function App() {
   const [volume, setVolume] = useState(70);
   const [accent, setAccent] = useState(true);
   const [message, setMessage] = useState('');
-  const [tapping, setTapping] = useState(false);
-  const taps = useRef<number[]>([]);
-  const tapTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { status, error, beat, subBeat, start, stop } = useMetronome({
     tempo,
     beatsPerMeasure: beats,
@@ -26,6 +24,7 @@ function App() {
   });
   const active = status === 'playing' || status === 'starting';
   const toggle = active ? stop : start;
+  const { tapping, tap } = useTapTempo(changeTempo);
 
   function changeTempo(value: number) {
     const next = clampTempo(value);
@@ -35,25 +34,6 @@ function App() {
 
   function adjust(delta: number) {
     changeTempo(tempo + delta);
-  }
-
-  function tap() {
-    const now = performance.now();
-    const previous = taps.current.at(-1);
-    clearTimeout(tapTimeout.current);
-    if (previous === undefined || now - previous > 2000) {
-      taps.current = [now];
-      setTapping(true);
-      tapTimeout.current = setTimeout(() => setTapping(false), 2000);
-      return;
-    }
-    setTapping(false);
-    taps.current = [...taps.current.slice(-4), now];
-    const first = taps.current[0];
-    if (first !== undefined && first < now) {
-      const average = (now - first) / (taps.current.length - 1);
-      changeTempo(Math.round(60000 / average));
-    }
   }
 
   return (

@@ -1,9 +1,11 @@
+import type { useMetronome } from '../src/index';
+
 interface DisplayProps {
   beats: number;
   division: number;
   beat: number;
   subBeat: number;
-  status: string;
+  status: ReturnType<typeof useMetronome>['status'];
   accent: boolean;
   tapping: boolean;
 }
@@ -20,7 +22,7 @@ export function Display({
   return (
     <div className="display">
       <div className="info">
-        <output className={tapping ? 'lit' : ''}>
+        <output className={tapping ? 'lit' : undefined}>
           {tapping ? 'Tap again' : status}
         </output>
         <span aria-live="off">
@@ -33,7 +35,9 @@ export function Display({
             {Array.from({ length: division }, (_, j) => (
               <i
                 key={j}
-                className={beat === i + 1 && subBeat === j + 1 ? 'active' : ''}
+                className={
+                  beat === i + 1 && subBeat === j + 1 ? 'active' : undefined
+                }
               />
             ))}
           </div>
