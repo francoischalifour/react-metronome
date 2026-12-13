@@ -1,6 +1,6 @@
 {
   "name": "@francoischalifour/react-metronome",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "React hook for the Metronome Web Audio engine",
   "license": "MIT",
   "author": {
