@@ -160,8 +160,9 @@ function App() {
           role="switch"
           aria-checked={accent}
           onClick={() => setAccent(!accent)}
+          onKeyDown={preventRepeat}
         >
-          Accent beat 1 <span aria-hidden="true" />
+          Accent beat 1<span aria-hidden="true">{accent ? 'On' : 'Off'}</span>
         </button>
         <label className="volume">
           Volume <span aria-hidden="true">{volume}%</span>
