@@ -365,14 +365,16 @@
   .knob .downbeat {
     position: absolute;
     opacity: 0;
-    @media (prefers-reduced-motion: no-preference) {
-      inset: 5%;
-      border-radius: 50%;
-      border: 1.4cqi solid white;
-      box-shadow:
-        inset 0 0 5cqi #fffc,
-        0 0 4cqi white;
-      animation: downbeat 180ms ease-out;
+    inset: 5%;
+    border-radius: 50%;
+    border: 1.4cqi solid white;
+    box-shadow:
+      inset 0 0 5cqi #fffc,
+      0 0 4cqi white;
+    animation: downbeat 180ms ease-out;
+    /* Reduced motion keeps the cue as a plain on/off light, without a fade. */
+    @media (prefers-reduced-motion: reduce) {
+      animation: downbeat 180ms steps(1, end);
     }
   }
   .knob strong,
