@@ -1,5 +1,5 @@
 import { useMetronome } from '@francoischalifour/react-metronome';
-import { StrictMode, useState, useRef } from 'react';
+import { StrictMode, useCallback, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { Display } from './Display';
@@ -30,6 +30,15 @@ function App() {
     timeSignature,
     minutes,
   } = settings;
+  const changeMeter = useCallback(
+    (value: string) => change(meterSettings(value)),
+    [change]
+  );
+  const changeSubdivision = useCallback(
+    (value: typeof subdivision) =>
+      change({ subdivision: value, swing: value % 2 ? undefined : swing }),
+    [change, swing]
+  );
   const [message, setMessage] = useState('');
   const { start, stop, ...playback } = useMetronome(metronomeOptions(settings));
   const {
@@ -127,19 +136,8 @@ function App() {
           }}
         />
         <div className="settings">
-          <TimeSignature
-            value={playingSignature}
-            onChange={value => change(meterSettings(value))}
-          />
-          <Subdivision
-            value={subdivision}
-            onChange={value =>
-              change({
-                subdivision: value,
-                swing: value % 2 ? undefined : swing,
-              })
-            }
-          />
+          <TimeSignature value={playingSignature} onChange={changeMeter} />
+          <Subdivision value={subdivision} onChange={changeSubdivision} />
           <Practice {...session} />
           <label className="volume">
             Volume <span aria-hidden="true">{volume}%</span>
