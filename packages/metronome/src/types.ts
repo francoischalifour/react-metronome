@@ -1,7 +1,7 @@
 type Click = 'accent' | 'regular' | 'silent';
 export type Beat = Click | { readonly clicks: readonly Click[] };
 
-interface Samples {
+export interface Samples {
   /** Sampling frequency of both mono PCM buffers, in Hz. */
   readonly sampleRate: number;
   /** Normalized mono PCM, up to one second. */

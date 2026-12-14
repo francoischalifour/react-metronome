@@ -2,14 +2,28 @@ import { play } from './audio';
 import { resolveRhythm, sameMeter, type Rhythm } from './rhythm';
 import type {
   Beat,
+  BeatUnit,
   Changes,
   Inactive,
   Metronome,
   MetronomeOptions,
   MetronomeSnapshot,
+  Position,
+  Samples,
+  Subdivision,
 } from './types';
 
-export type { Metronome, MetronomeOptions, MetronomeSnapshot };
+export type {
+  Beat,
+  BeatUnit,
+  Changes,
+  Metronome,
+  MetronomeOptions,
+  MetronomeSnapshot,
+  Position,
+  Samples,
+  Subdivision,
+};
 
 type Playback = Inactive | Extract<MetronomeSnapshot, { status: 'playing' }>;
 
