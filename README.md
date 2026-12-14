@@ -6,7 +6,7 @@ A metronome engine for the web, and the app built on it. Odd meters, swing, poly
 
 <p align="center">
   <a href="https://metronome.francoischalifour.com">
-    <img src="https://github.com/user-attachments/assets/2f6d99ea-5b78-429b-9871-0e72e9636e3a" alt="Metronome" width="60%">
+    <img src="https://github.com/user-attachments/assets/bebf2b58-0e4c-48a9-9717-ff251a7e0691" alt="Metronome" width="60%">
   </a>
 </p>
 
