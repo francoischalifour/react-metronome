@@ -1,12 +1,21 @@
 # Metronome
 
-[Open the metronome](https://metronome.francoischalifour.com) to practice in your browser. Build your own with [JavaScript](#javascript) or [React](#react). Both use the same Web Audio engine and [options](#options).
+A metronome engine for the web, and the app built on it. Odd meters, swing, polyrhythms and practice drills in one options object, for plain JavaScript or React.
+
+**[Open the metronome](https://metronome.francoischalifour.com)**: it installs as an app and works offline.
 
 <p align="center">
   <a href="https://metronome.francoischalifour.com">
-    <img src="https://github.com/user-attachments/assets/2f6d99ea-5b78-429b-9871-0e72e9636e3a" alt="Open Metronome, shown playing at 140 BPM on beat three" width="60%">
+    <img src="https://github.com/user-attachments/assets/2f6d99ea-5b78-429b-9871-0e72e9636e3a" alt="Metronome" width="60%">
   </a>
 </p>
+
+Each bar is rendered into one Web Audio buffer and looped on the audio clock, so clicks sit on exact samples instead of waiting on a JavaScript timer. No runtime dependencies.
+
+```sh
+npm install @francoischalifour/metronome        # JavaScript
+npm install @francoischalifour/react-metronome  # React hook
+```
 
 ## JavaScript
 
