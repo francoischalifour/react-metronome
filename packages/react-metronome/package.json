@@ -2,6 +2,17 @@
   "name": "@francoischalifour/react-metronome",
   "version": "0.1.0",
   "description": "React hook for the Metronome Web Audio engine",
+  "keywords": [
+    "react",
+    "react-hook",
+    "metronome",
+    "web-audio",
+    "music",
+    "rhythm",
+    "tempo",
+    "bpm",
+    "practice"
+  ],
   "license": "MIT",
   "author": {
     "name": "Francois Chalifour",
@@ -10,7 +21,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/francoischalifour/metronome",
+    "url": "git+https://github.com/francoischalifour/metronome.git",
     "directory": "packages/react-metronome"
   },
   "homepage": "https://metronome.francoischalifour.com",
@@ -18,6 +29,9 @@
     "url": "https://github.com/francoischalifour/metronome/issues"
   },
   "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
   "sideEffects": false,
   "files": [
     "dist"
@@ -41,6 +55,6 @@
     "react": ">=16.8"
   },
   "dependencies": {
-    "@francoischalifour/metronome": "workspace:*"
+    "@francoischalifour/metronome": "workspace:^"
   }
 }

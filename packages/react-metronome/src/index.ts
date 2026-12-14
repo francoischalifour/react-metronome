@@ -12,7 +12,17 @@ import {
   useState,
 } from 'react';
 
-export type { MetronomeOptions, MetronomeSnapshot };
+export type {
+  Beat,
+  BeatUnit,
+  Changes,
+  Metronome,
+  MetronomeOptions,
+  MetronomeSnapshot,
+  Position,
+  Samples,
+  Subdivision,
+} from '@francoischalifour/metronome';
 
 /** Live playback state and stable transport controls. */
 export type UseMetronomeResult = MetronomeSnapshot &
