@@ -928,6 +928,49 @@ test('completes once, can restart and distinguishes cancellation from completion
   await page.close();
 });
 
+test('stop() returns a completed or failed player to stopped', async () => {
+  const completed = await offlinePage(1);
+  const failed = await browser.newPage();
+  await failed.evaluate(() => {
+    window.AudioContext = class extends AudioContext {
+      override resume() {
+        return Promise.reject(new Error('Denied'));
+      }
+    };
+  });
+  await failed.addScriptTag({ content: bundle, type: 'module' });
+  for (const [page, status] of [
+    [completed, 'completed'],
+    [failed, 'error'],
+  ] as const) {
+    await page.evaluate(() => {
+      const statuses: string[] = [];
+      const player = window.app.createMetronome(
+        { bpm: 300, timeSignature: '1/4', durationBars: 1 },
+        snapshot => statuses.push(snapshot.status)
+      );
+      Object.assign(window, { player, statuses });
+      player.start();
+      void window.offline?.startRendering();
+    });
+    await page.waitForFunction(
+      status => (window as any).statuses.includes(status),
+      status
+    );
+    const snapshot = await page.evaluate(() => {
+      const { player, statuses } = window as any;
+      player.stop();
+      return { ...player.getSnapshot(), last: statuses.at(-1) };
+    });
+    expect(snapshot).toMatchObject({
+      status: 'stopped',
+      error: null,
+      last: 'stopped',
+    });
+    await page.close();
+  }
+});
+
 test('patching only tempo preserves gap training and the bar limit', async () => {
   const page = await offlinePage(2);
   await page.evaluate(() => {

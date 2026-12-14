@@ -320,7 +320,7 @@ Gain from 0 (silent) to 1 (full amplitude). Automatic clicks between beats play 
 | `subBeat`          | Click within the beat, starting at `1`.                              |
 | `error`            | The startup `Error`, or `null`.                                      |
 
-While the output device starts, `status` is `'starting'`. Beat one follows the audio output clock. Stopping silences playback immediately and keeps the audio context ready for five seconds between takes.
+While the output device starts, `status` is `'starting'`. Beat one follows the audio output clock. Stopping silences playback immediately and keeps the audio context ready for five seconds between takes. Calling `stop()` after `'completed'` or `'error'` returns the status to `'stopped'` and clears the error.
 
 The `bar`, `beat` and `subBeat` counters are zero outside playback.
 

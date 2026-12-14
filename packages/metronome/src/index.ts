@@ -178,8 +178,9 @@ export function createMetronome(
   }
 
   function stop() {
-    if (!context) return;
-    release(loop !== undefined);
+    if (context) release(loop !== undefined);
+    // Also clear a completed session or an error.
+    else if (state.status === 'stopped') return;
     publish(idle);
   }
 
