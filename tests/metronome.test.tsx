@@ -75,6 +75,15 @@ test('the core patches options atomically without opening audio', async () => {
   expect(player.getSnapshot()).toMatchObject({ status: 'stopped', bpm: 100 });
 });
 
+test('rejects a null sound like an unknown one', async () => {
+  const { createMetronome } = await import('@francoischalifour/metronome');
+  const unknown = new TypeError('Unknown click sound');
+  for (const sound of [null, 'piano'] as never[]) {
+    expect(() => createMetronome({ sound })).toThrow(unknown);
+    expect(() => createMetronome().configure({ sound })).toThrow(unknown);
+  }
+});
+
 let browser: Browser;
 let bundle: string;
 beforeAll(async () => {
@@ -284,6 +293,44 @@ test('quick restarts reuse the audio device and an idle player releases it', asy
   await page.evaluate(() => window.app.unmount());
   await page.clock.fastForward(5100);
   await expect.poll(states).toEqual(['closed']);
+  await page.close();
+});
+
+test('resumes audio the system suspends and reports an output it cannot recover', async () => {
+  const page = await browser.newPage();
+  const devices = await page.evaluateHandle(() => {
+    const devices: AudioContext[] = [];
+    window.AudioContext = class extends AudioContext {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        devices.push(this);
+      }
+    };
+    return devices;
+  });
+  await mount(page);
+  await page.getByText('Stop').waitFor();
+  await devices.evaluate(([device]) => device!.suspend());
+  await expect
+    .poll(() => devices.evaluate(([device]) => device!.state))
+    .toBe('running');
+  expect(await page.getByText('Stop').isVisible()).toBe(true);
+
+  await devices.evaluate(([device]) => {
+    device!.resume = () => Promise.reject(new Error('Interrupted'));
+    return device!.suspend();
+  });
+  await page
+    .getByText('Audio output stopped. Press play to restart.')
+    .waitFor();
+  expect(await page.evaluate(() => window.app.events.at(-1))).toBe('error');
+  await page.getByText('Start', { exact: true }).click();
+  await page.getByText('Stop').waitFor();
+
+  await devices.evaluate(devices => devices.at(-1)!.close());
+  await page
+    .getByText('Audio output stopped. Press play to restart.')
+    .waitFor();
   await page.close();
 });
 
@@ -928,6 +975,49 @@ test('completes once, can restart and distinguishes cancellation from completion
   await page.close();
 });
 
+test('stop() returns a completed or failed player to stopped', async () => {
+  const completed = await offlinePage(1);
+  const failed = await browser.newPage();
+  await failed.evaluate(() => {
+    window.AudioContext = class extends AudioContext {
+      override resume() {
+        return Promise.reject(new Error('Denied'));
+      }
+    };
+  });
+  await failed.addScriptTag({ content: bundle, type: 'module' });
+  for (const [page, status] of [
+    [completed, 'completed'],
+    [failed, 'error'],
+  ] as const) {
+    await page.evaluate(() => {
+      const statuses: string[] = [];
+      const player = window.app.createMetronome(
+        { bpm: 300, timeSignature: '1/4', durationBars: 1 },
+        snapshot => statuses.push(snapshot.status)
+      );
+      Object.assign(window, { player, statuses });
+      player.start();
+      void window.offline?.startRendering();
+    });
+    await page.waitForFunction(
+      status => (window as any).statuses.includes(status),
+      status
+    );
+    const snapshot = await page.evaluate(() => {
+      const { player, statuses } = window as any;
+      player.stop();
+      return { ...player.getSnapshot(), last: statuses.at(-1) };
+    });
+    expect(snapshot).toMatchObject({
+      status: 'stopped',
+      error: null,
+      last: 'stopped',
+    });
+    await page.close();
+  }
+});
+
 test('patching only tempo preserves gap training and the bar limit', async () => {
   const page = await offlinePage(2);
   await page.evaluate(() => {
@@ -1052,6 +1142,31 @@ test('a live tempo edit lets the current sample finish without replaying it', as
   const clicks = await listen(page);
   expect(clicks[0]!.end).toBeCloseTo(0.2, 3);
   expect(clicks[1]!.time).toBeCloseTo(0.9, 2);
+  await page.close();
+});
+
+test('an inline sound object with the same samples keeps playing the original sound', async () => {
+  const page = await offlinePage(1);
+  await page.evaluate(() => {
+    const regular = new Float32Array(2400).fill(0.5);
+    window.app.render({ sound: { sampleRate: 48000, regular } });
+    Object.assign(window, { regular });
+  });
+  await page.getByText('Start').click();
+  await page.evaluate(async () => {
+    const paused = window.offline.suspend(0.25);
+    window.rendered = window.offline.startRendering();
+    await paused;
+    const { regular } = window as unknown as { regular: Float32Array };
+    // A fresh wrapper around the same array must not copy it again.
+    regular.fill(0);
+    window.app.render({ sound: { sampleRate: 48000, regular } });
+    await OfflineAudioContext.prototype.resume.call(window.offline);
+  });
+  const clicks = await listen(page);
+  expect(clicks.map(({ time }) => Math.round(time * 100) / 100)).toEqual([
+    0, 0.5,
+  ]);
   await page.close();
 });
 

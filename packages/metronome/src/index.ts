@@ -2,14 +2,33 @@ import { play } from './audio';
 import { resolveRhythm, sameMeter, type Rhythm } from './rhythm';
 import type {
   Beat,
+  BeatUnit,
   Changes,
   Inactive,
   Metronome,
   MetronomeOptions,
   MetronomeSnapshot,
+  Position,
+  Samples,
+  Subdivision,
 } from './types';
 
-export type { Metronome, MetronomeOptions, MetronomeSnapshot };
+export type {
+  Beat,
+  BeatUnit,
+  Changes,
+  Metronome,
+  MetronomeOptions,
+  MetronomeSnapshot,
+  Position,
+  Samples,
+  Subdivision,
+};
+
+// Audio Session API, available in Safari 16.4+.
+interface AudioSession {
+  type: string;
+}
 
 type Playback = Inactive | Extract<MetronomeSnapshot, { status: 'playing' }>;
 
@@ -34,6 +53,19 @@ function copySample(samples: Float32Array, rate: number) {
   return copy;
 }
 
+// React recreates inline sound objects on every render. The same samples at
+// the same rate are the same sound.
+function sameSound(a: Changes['sound'], b: Changes['sound']) {
+  return (
+    a === b ||
+    (typeof a === 'object' &&
+      typeof b === 'object' &&
+      a.sampleRate === b.sampleRate &&
+      a.regular === b.regular &&
+      a.accent === b.accent)
+  );
+}
+
 // A later tempo patch must not re-read mutable input.
 function copyOptions(
   options: Changes,
@@ -53,8 +85,9 @@ function copyOptions(
       ? copy.pattern.map(row => row.map(copyBeat))
       : copy.pattern.map(copyBeat);
   if (copy.practice) copy.practice = { ...copy.practice };
+  if (copy.sound === null) throw new TypeError('Unknown click sound');
   if (typeof copy.sound === 'object') {
-    if (previous && copy.sound === previous.input) {
+    if (previous && sameSound(copy.sound, previous.input)) {
       copy.sound = previous.value;
       return copy;
     }
@@ -131,9 +164,23 @@ export function createMetronome(
     try {
       clearTimeout(idleTimeout);
       if (warm && warm.state !== 'running') closeIdleContext();
+      // On iOS, play through the ringer switch like other music apps.
+      const session = (globalThis.navigator as { audioSession?: AudioSession })
+        ?.audioSession;
+      if (session) session.type = 'playback';
       const audio = warm ?? new AudioContext({ latencyHint: 'interactive' });
       warm = undefined;
       context = audio;
+      // The system can suspend or close the output during playback, e.g. for
+      // a phone call. Resume it, or report an output that cannot recover.
+      // A closed context rejects resume().
+      audio.onstatechange = () => {
+        if (context !== audio || !loop || audio.state === 'running') return;
+        audio.resume().catch(() => {
+          if (context === audio)
+            fail(new Error('Audio output stopped. Press play to restart.'));
+        });
+      };
       timeout = setTimeout(
         () => fail(new Error('Audio blocked. Press play to retry.')),
         3000
@@ -165,8 +212,9 @@ export function createMetronome(
   }
 
   function stop() {
-    if (!context) return;
-    release(loop !== undefined);
+    if (context) release(loop !== undefined);
+    // Also clear a completed session or an error.
+    else if (state.status === 'stopped') return;
     publish(idle);
   }
 

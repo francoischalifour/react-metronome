@@ -1,16 +1,29 @@
 # Metronome
 
-[Open the metronome](https://metronome.francoischalifour.com) to practice in your browser. Build your own with [JavaScript](#javascript) or [React](#react). Both use the same Web Audio engine and [options](#options).
+A metronome engine for the web, and the app built on it. Odd meters, swing, polyrhythms and practice drills in one options object, for plain JavaScript or React.
+
+**[Open the metronome](https://metronome.francoischalifour.com)**: it installs as an app and works offline.
 
 <p align="center">
   <a href="https://metronome.francoischalifour.com">
-    <img src="https://github.com/user-attachments/assets/2f6d99ea-5b78-429b-9871-0e72e9636e3a" alt="Open Metronome, shown playing at 140 BPM on beat three" width="60%">
+    <img src="https://github.com/user-attachments/assets/bebf2b58-0e4c-48a9-9717-ff251a7e0691" alt="Metronome" width="60%">
   </a>
 </p>
+
+Each bar is rendered into one Web Audio buffer and looped on the audio clock, so clicks sit on exact samples instead of waiting on a JavaScript timer. No runtime dependencies.
+
+```sh
+npm install @francoischalifour/metronome        # JavaScript
+npm install @francoischalifour/react-metronome  # React hook
+```
 
 ## JavaScript
 
 Use `createMetronome()` for a steady click at 120 BPM. Call `start()` from a user gesture so the browser can play audio.
+
+```sh
+npm i @francoischalifour/metronome
+```
 
 ```html
 <button id="play">Play</button> <button id="stop">Stop</button>
@@ -28,6 +41,10 @@ document.getElementById('stop').onclick = metronome.stop;
 ## React
 
 `useMetronome()` takes the same [options](#options) and returns the current playback state with stable `start()` and `stop()` functions. Requires React 16.8 or later.
+
+```sh
+npm i @francoischalifour/react-metronome
+```
 
 ```jsx
 import { useMetronome } from '@francoischalifour/react-metronome';
@@ -82,7 +99,7 @@ Both packages accept the same options. You can omit any of them.
 - **Practice** · [countInBars](#countinbars) · [durationBars](#durationbars) · [practice](#practice)
 - **Audio** · [sound](#sound) · [volume](#volume)
 
-In TypeScript, use `satisfies` to check an exercise without widening its literal types. Both packages export `MetronomeOptions` and `MetronomeSnapshot`.
+In TypeScript, use `satisfies` to check an exercise without widening its literal types. Both packages export the option and state types, such as `MetronomeOptions` and `MetronomeSnapshot`.
 
 ```ts
 import type { MetronomeOptions } from '@francoischalifour/metronome';
@@ -202,7 +219,7 @@ createMetronome({ swing: 2 / 3 }); // Exact shuffle
 
 > `number` | optional
 
-Layer 2 to 16 evenly spaced high clicks over each bar. Both voices start on beat one. Muting a beat leaves the second voice playing.
+Layer 2 to 16 evenly spaced high clicks over each bar. Both voices start on beat one. Muting a beat leaves the second voice playing. The main clicks play at 55% volume and the second voice at 45%.
 
 ```js
 // Three against two.
@@ -230,7 +247,7 @@ function createSampleMetronome(buffer: AudioBuffer) {
 
 You can supply a second `Float32Array` as `accent`. Without it, accents play at full level and regular clicks at 65%.
 
-Each sample can last up to one second, with values from −1 to 1. Both samples share a rate of 8,000 to 192,000 Hz. Long tails fade before the next subdivision. In React, reuse the sound object across renders and pass a new one to change samples.
+Each sample can last up to one second, with values from −1 to 1. Both samples share a rate of 8,000 to 192,000 Hz. Long tails fade before the next subdivision. Samples are copied once: pass a new `Float32Array` to change them.
 
 ### countInBars
 
@@ -301,11 +318,19 @@ Gain from 0 (silent) to 1 (full amplitude). Automatic clicks between beats play 
 | `isGap`            | Whether the current bar is a scheduled silent bar.                   |
 | `beat`             | Beat in the bar, starting at `1`.                                    |
 | `subBeat`          | Click within the beat, starting at `1`.                              |
-| `error`            | The startup `Error`, or `null`.                                      |
+| `error`            | Why audio failed, or `null`.                                         |
 
-While the output device starts, `status` is `'starting'`. Beat one follows the audio output clock. Stopping silences playback immediately and keeps the audio context ready for five seconds between takes.
+While the output device starts, `status` is `'starting'`. Beat one follows the audio output clock. Stopping silences playback immediately and keeps the audio context ready for five seconds between takes. `stop()` also clears a `'completed'` or `'error'` status.
+
+If the system suspends audio during playback, the metronome resumes it. If it cannot, `status` becomes `'error'`.
 
 The `bar`, `beat` and `subBeat` counters are zero outside playback.
+
+## Browser support and gotchas
+
+- Call `start()` from a click or tap. If audio has not started after 3 seconds, `status` becomes `'error'` with "Audio blocked. Press play to retry."
+- The iOS mute switch can silence web audio. On Safari 16.4 and later, `start()` sets `navigator.audioSession.type` to `'playback'` so clicks should play in silent mode.
+- Tests run in Chromium only.
 
 ## License
 

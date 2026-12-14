@@ -12,14 +12,8 @@ export const Subdivision = memo(function Subdivision({
 }) {
   return (
     <label className="menu subdivision">
-      Clicks
-      <span className="count" aria-hidden="true">
-        {Array.from({ length: value }, (_, index) => (
-          <i key={index} />
-        ))}
-      </span>
+      Subdivision
       <select
-        aria-label="Clicks per beat"
         className="key"
         value={value}
         onChange={event => {
@@ -28,7 +22,9 @@ export const Subdivision = memo(function Subdivision({
         }}
       >
         {subdivisions.map(clicks => (
-          <option key={clicks}>{clicks}</option>
+          <option key={clicks} value={clicks}>
+            {clicks} / beat
+          </option>
         ))}
       </select>
     </label>

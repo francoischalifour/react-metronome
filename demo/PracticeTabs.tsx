@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react';
 
 const tabs = [
-  { name: 'Training', path: 'M3 16V4 M9 16V9 M15 16V6 M21 16V11' },
+  { name: 'Drills', path: 'M3 16V4 M9 16V9 M15 16V6 M21 16V11' },
+  // Two accent marks (>).
+  { name: 'Accents', path: 'M3 5l8 5-8 5M13 5l8 5-8 5' },
   { name: 'Rhythm', path: 'M1 11h5l3-8 5 15 3-7h6' },
   {
     name: 'Session',

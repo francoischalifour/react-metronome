@@ -1,8 +1,14 @@
 import {
   createMetronome,
+  type Beat,
+  type BeatUnit,
+  type Changes,
   type Metronome,
   type MetronomeOptions,
   type MetronomeSnapshot,
+  type Position,
+  type Samples,
+  type Subdivision,
 } from '@francoischalifour/metronome';
 import {
   useMetronome,
@@ -112,6 +118,28 @@ const syncopation = {
   sound: { sampleRate: 48000, regular: new Float32Array([0, 1, 0]) },
 } as const satisfies HookOptions;
 createMetronome(syncopation);
+// Both entries name the same public types.
+const beat: Beat = { clicks: ['accent', 'silent'] };
+const unit: BeatUnit = 'dotted-quarter';
+const subdivision: Subdivision = 3;
+const samples: Samples = syncopation.sound;
+const changes: Changes = { sound: samples, bpm: undefined };
+player.configure(changes);
+const snapshot = player.getSnapshot();
+if (snapshot.status === 'playing') {
+  const position: Position = snapshot;
+  expectType<adapter.Position>(position);
+}
+expectType<adapter.Beat>(beat);
+expectType<adapter.BeatUnit>(unit);
+expectType<adapter.Subdivision>(subdivision);
+expectType<adapter.Samples>(samples);
+expectType<adapter.Changes>(changes);
+expectType<adapter.Metronome>(player);
+expectType<adapter.MetronomeOptions>(exercise);
+expectType<adapter.MetronomeSnapshot>(snapshot);
+// @ts-expect-error Subdivisions stop at four clicks per beat.
+expectType<Subdivision>(5);
 // @ts-expect-error Samples must carry their source rate.
 player.configure({ sound: { regular: new Float32Array(10) } });
 // @ts-expect-error An explicit subdivision uses the same articulation names.

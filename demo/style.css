@@ -193,35 +193,99 @@
     padding: 0;
     margin: 0;
   }
+  /* A recessed well of keys, like the practice tabs; the lit beat is the dark key. */
   .meter {
-    height: 44px;
-    margin: -10px -3px -16px;
+    gap: 4px;
+    margin-top: 6px;
+    padding: 4px;
+    border-radius: 12px;
+    background: linear-gradient(#d5d5d5, #e4e4e4);
+    box-shadow: var(--well);
   }
-  .meter,
-  .pulses {
-    align-items: flex-end;
-  }
+  /* The whole button stays clickable; the cell inside carries the state. */
   .pulses {
     min-width: 0;
-    padding: 0 3px 16px;
-    gap: 1px;
+    min-height: 0;
     flex: 1;
+    align-items: stretch;
+    --cell-height: 34px;
+  }
+  .cell {
+    position: relative;
+    flex: 1;
+    display: flex;
+    height: var(--cell-height);
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--light-key);
+    box-shadow:
+      inset 0 1px white,
+      0 0 0 1px #0000001f,
+      0 1px 2px #0003;
+    /* Subdivisions: a short track under the number, one segment per click. */
+    align-items: flex-end;
+    gap: 2px;
+    padding: 0 clamp(3px, 15%, 8px) 5px;
     & i {
-      height: 8px;
-      background: #cdcdcd;
-      box-shadow:
-        inset 0 1px 2px #0003,
-        0 1px white;
       flex: 1;
+      height: 3px;
       border-radius: 2px;
+      background: #0000001c;
     }
-    & i.active {
-      background: var(--ink);
+    & i:only-of-type {
+      visibility: hidden;
+    }
+    & b {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding-top: 3px;
+      font: 600 13px var(--mono);
+      color: var(--legend);
     }
   }
-
-  .pulses.accent i:first-child {
-    height: 12px;
+  .cell.lit {
+    background: var(--dark-key);
+    box-shadow:
+      inset 0 1px #505050,
+      0 0 0 1px var(--ink),
+      0 1px 2px #0004;
+    /* Clicks light up as they sound. */
+    & i {
+      background: white;
+    }
+    & i.active ~ i {
+      background: #ffffff38;
+    }
+    & b {
+      color: white;
+    }
+  }
+  /* Accents keep a shape cue, lit or not: a short bar over the number. */
+  .pulses.accent .cell::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    top: 4px;
+    left: 50%;
+    width: min(14px, 50%);
+    height: 3px;
+    translate: -50%;
+    border-radius: 2px;
+    background: var(--ink);
+  }
+  .pulses.accent .cell.lit::before {
+    background: white;
+  }
+  .progress {
+    margin: 0;
+    min-height: 1lh;
+    font: 600 13px/1.4 var(--mono);
+    color: var(--legend);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .tempo {
     justify-content: space-between;
@@ -326,14 +390,16 @@
   .knob .downbeat {
     position: absolute;
     opacity: 0;
-    @media (prefers-reduced-motion: no-preference) {
-      inset: 5%;
-      border-radius: 50%;
-      border: 1.4cqi solid white;
-      box-shadow:
-        inset 0 0 5cqi #fffc,
-        0 0 4cqi white;
-      animation: downbeat 180ms ease-out;
+    inset: 5%;
+    border-radius: 50%;
+    border: 1.4cqi solid white;
+    box-shadow:
+      inset 0 0 5cqi #fffc,
+      0 0 4cqi white;
+    animation: downbeat 180ms ease-out;
+    /* Reduced motion keeps the cue as a plain on/off light, without a fade. */
+    @media (prefers-reduced-motion: reduce) {
+      animation: downbeat 180ms steps(1, end);
     }
   }
   .knob strong,
@@ -384,17 +450,11 @@
     container-type: inline-size;
     align-items: end;
     gap: 12px;
-    @container instrument (width >= 344px) {
-      grid-template-columns: 1fr 1fr 1.15fr 1.35fr;
-      & > .menu select {
-        padding-inline: 38px 21px;
-      }
+    /* Narrower panels stack the four settings two by two. */
+    @container instrument (width >= 400px) {
+      grid-template-columns: 0.75fr 1fr 1.4fr 1fr;
       & > .menu::after {
         right: 11px;
-      }
-      & .count {
-        left: 6px;
-        width: 26px;
       }
       & > .menu,
       & > .practice > span,
@@ -402,28 +462,8 @@
         font-size: 11px;
       }
     }
-    @container instrument (344px <= width < 400px) {
-      gap: 8px;
-      grid-template-columns: 0.85fr 0.85fr 1.15fr 1.25fr;
-      & .count {
-        display: none;
-      }
-      & > .menu select {
-        padding-inline: 12px 20px;
-      }
-      & .practice-trigger {
-        padding-inline: 8px 5px;
-        font-size: 14px;
-      }
-      & .volume {
-        letter-spacing: 0;
-      }
-    }
     & > .menu select {
       margin-top: 6px;
-    }
-    & .count {
-      bottom: 8px;
     }
     & > .menu select,
     & .practice-trigger {
@@ -443,15 +483,15 @@
   .settings label,
   .practice > span,
   .pattern > span,
-  .practice legend {
+  .practice legend,
+  .practice h3 {
     font: 600 12px/1.4 var(--mono);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--legend);
   }
   select,
-  .volume span,
-  .count {
+  .volume span {
     color: var(--ink);
   }
   .practice > span,
@@ -482,52 +522,16 @@
     width: 100%;
     height: var(--control-height);
     margin-top: 8px;
-    padding-inline: 52px 30px;
+    padding-inline: 12px 30px;
     font: 500 16px var(--sans);
     font-variant-numeric: tabular-nums;
   }
 
-  .settings > .menu.beats select {
+  .settings > .menu select {
     padding-inline: 10px 20px;
     font-size: 15px;
   }
-  .count {
-    position: absolute;
-    bottom: 10px;
-    left: 10px;
-    height: 28px;
-    z-index: 1;
-    pointer-events: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 1px;
-    width: 35px;
-    & i {
-      width: 4px;
-      height: 10px;
-      background: currentColor;
-      border-radius: 0.5px;
-    }
-  }
-  .subdivision .count {
-    gap: 3px;
-    & i {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-    }
-    & i + i {
-      opacity: 0.5;
-    }
-  }
   @container (width < 350px) {
-    .menu select {
-      padding-inline: 46px 24px;
-    }
-    .count {
-      left: 7px;
-    }
     .menu::after {
       right: 11px;
     }
@@ -633,10 +637,34 @@
       }
     }
   }
-  .pulses.silent i:not(.active) {
+  .pulses.silent .cell:not(.lit) {
     background: transparent;
-    border: 1px dashed #888;
+    border: 1px dashed #8a8a8a;
     box-shadow: none;
+  }
+  #practice-mode {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .practice-trigger .off {
+    color: var(--legend);
+  }
+  .mode-notes {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--legend);
+    & strong {
+      font-weight: 600;
+      color: var(--ink);
+    }
+  }
+  .practice h3 {
+    margin: 24px 0 0;
   }
   .practice-trigger {
     width: 100%;
@@ -886,7 +914,7 @@
   .practice {
     & .practice-tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 4px;
       padding: 4px;
       background: linear-gradient(#d5d5d5, #e4e4e4);
@@ -1103,6 +1131,7 @@
     }
     & .tap {
       font-size: 0.875em;
+      white-space: nowrap;
     }
   }
   [role='alert'] {
@@ -1235,14 +1264,53 @@
     }
   }
   @media (width < 560px) {
+    /* Status on top, then the dial and beats, with every tempo control in thumb reach. */
     main {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
+      display: grid;
+      grid-template:
+        'info info info' auto
+        'dial dial dial' minmax(0, 1fr)
+        'meter meter meter' auto
+        'progress progress progress' auto
+        'decrease tap increase' auto
+        'settings settings settings' auto
+        'play play play' auto
+        / 56px minmax(0, 1fr) 56px;
+      column-gap: 12px;
       padding: clamp(14px, 4dvh, 36px) 5vw 16px;
     }
+    .display,
+    .tempo {
+      display: contents;
+    }
+    .info {
+      grid-area: info;
+    }
     .dial {
-      width: min(calc(100% - 118px), 34dvh, 320px);
+      grid-area: dial;
+      place-self: center;
+      margin-block: 12px;
+      width: min(100% - 40px, 34dvh, 320px);
+    }
+    .meter {
+      grid-area: meter;
+    }
+    .progress {
+      grid-area: progress;
+    }
+    .pulses {
+      --cell-height: 44px;
+    }
+    .tempo button {
+      width: 56px;
+      height: 56px;
+      margin-top: clamp(8px, 3dvh, 24px);
+    }
+    .decrease {
+      grid-area: decrease;
+    }
+    .increase {
+      grid-area: increase;
     }
 
     .display,
@@ -1252,21 +1320,16 @@
     .practice legend {
       font-size: clamp(11px, 3.2vw, 12px);
     }
-    .tempo {
-      flex: 1;
-      margin-block: 10px 14px;
-    }
     .actions {
       display: contents;
       & .tap {
-        align-self: center;
-        width: clamp(128px, 40vw, 180px);
-        height: clamp(44px, 6dvh, 52px);
+        grid-area: tap;
+        height: 56px;
         border-radius: 999px;
-        margin-block: 0 clamp(16px, 20dvh - 100px, 92px);
+        margin-top: clamp(8px, 3dvh, 24px);
       }
       & .accent {
-        order: 2;
+        grid-area: play;
         height: clamp(72px, 12dvh, 108px);
         margin-top: clamp(16px, 3.5dvh, 32px);
         font-size: 22px;
@@ -1278,10 +1341,24 @@
       }
     }
     .settings {
-      order: 1;
+      grid-area: settings;
+      margin-top: clamp(12px, 2dvh, 24px);
     }
     [role='alert'] {
-      order: 3;
+      grid-column: 1 / -1;
+    }
+    @media (height < 720px) {
+      .dial {
+        width: min(100% - 40px, 27dvh);
+        margin-block: 8px;
+      }
+      .pulses {
+        --cell-height: 36px;
+      }
+      .tempo button,
+      .actions .tap {
+        margin-top: 8px;
+      }
     }
   }
   @media (height <= 540px) and (width >= 560px) {
@@ -1355,7 +1432,6 @@
     .menu select {
       padding-inline: 3px;
     }
-    .count,
     .menu::after {
       display: none;
     }
@@ -1365,15 +1441,31 @@
     .knob i::before {
       background: CanvasText;
     }
-    .pulses i {
+    .cell {
       border: 1px solid CanvasText;
     }
-    .pulses i.active {
-      background: Highlight;
+    .cell.lit {
       forced-color-adjust: none;
+      background: Highlight;
+      border-color: Highlight;
+      & b {
+        color: HighlightText;
+      }
+    }
+    .pulses.accent .cell::before,
+    .cell i {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+    .cell.lit i,
+    .pulses.accent .cell.lit::before {
+      background: HighlightText;
+    }
+    .cell.lit i.active ~ i {
+      opacity: 0.4;
     }
     .pads .silent,
-    .pulses.silent i {
+    .pulses.silent .cell {
       border-style: dashed;
     }
     .pads .accent,

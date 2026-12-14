@@ -17,6 +17,8 @@ interface DisplayProps {
   pending: boolean;
   tapping: boolean;
   clock: React.ReactNode;
+  /** Drill progress, empty while stopped, or undefined with no drill on. */
+  progress: string | undefined;
   onBeat: (index: number) => void;
 }
 
@@ -25,6 +27,7 @@ export function Display({
   pending,
   tapping,
   clock,
+  progress,
   onBeat,
 }: DisplayProps) {
   const {
@@ -52,7 +55,11 @@ export function Display({
         <output className={tapping ? 'lit' : undefined}>{label()}</output>
         {clock}
         <span aria-live="off">
-          Beat {isGap ? '–' : beat || '–'} / {beats.length}
+          {isGap || beat
+            ? `Beat ${isGap ? '–' : beat} / ${beats.length}`
+            : beats.length === 1
+              ? '1 beat'
+              : beats.length + ' beats'}
         </span>
       </div>
       <fieldset className="meter" aria-label="Beats">
@@ -67,19 +74,28 @@ export function Display({
               if (!pending && !countInRemaining) onBeat(i);
             }}
           >
-            {Array.from({ length: subdivision }, (_, j) => (
-              <i
-                key={j}
-                className={
-                  !isGap && beat === i + 1 && subBeat === j + 1
-                    ? 'active'
-                    : undefined
-                }
-              />
-            ))}
+            <span className={!isGap && beat === i + 1 ? 'cell lit' : 'cell'}>
+              {Array.from({ length: subdivision }, (_, j) => (
+                <i
+                  key={j}
+                  className={
+                    !isGap && beat === i + 1 && subBeat === j + 1
+                      ? 'active'
+                      : undefined
+                  }
+                />
+              ))}
+              <b>{i + 1}</b>
+            </span>
           </button>
         ))}
       </fieldset>
+      {/* Reserve the line while stopped so starting a drill doesn't shift the dial. */}
+      {progress !== undefined && (
+        <p className="progress" aria-live="off" title={progress || undefined}>
+          {progress}
+        </p>
+      )}
     </div>
   );
 }

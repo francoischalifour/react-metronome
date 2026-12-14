@@ -290,7 +290,7 @@ test('touch playback and settings survive rotation on a small phone', async () =
     viewport: { width: 320, height: 568 },
   });
   await openApp(page);
-  const subdivision = page.getByRole('combobox', { name: 'Clicks per beat' });
+  const subdivision = page.getByRole('combobox', { name: 'Subdivision' });
   const beats = page.getByRole('combobox', { name: 'Time signature' });
   await beats.selectOption('2/4');
   await subdivision.selectOption('3');
@@ -356,6 +356,7 @@ test('practice combines silent bars with a tempo ladder and resets on stop', asy
     y: 0,
     ...page.viewportSize(),
   });
+  await dialog.getByRole('tab', { name: 'Accents' }).tap();
   await dialog.getByRole('button', { name: /Pattern/ }).tap();
   await dialog.getByRole('button', { name: '6/8 · in two' }).tap();
   await page.setViewportSize({ width: 568, height: 320 });
@@ -364,12 +365,13 @@ test('practice combines silent bars with a tempo ladder and resets on stop', asy
     y: 0,
     ...page.viewportSize(),
   });
-  await dialog.getByText('Gaps', { exact: true }).tap();
+  await dialog.getByRole('tab', { name: 'Drills' }).tap();
+  await dialog.getByRole('group', { name: 'Modes' }).getByText('Gaps').tap();
   await dialog.getByRole('combobox', { name: 'Play bars' }).selectOption('1');
   await done.tap();
   await page.setViewportSize({ width: 320, height: 568 });
   expect(
-    await page.getByRole('combobox', { name: 'Clicks per beat' }).inputValue()
+    await page.getByRole('combobox', { name: 'Subdivision' }).inputValue()
   ).toBe('3');
   let flashes = 0;
   await page.exposeFunction('recordFlash', () => flashes++);
@@ -385,7 +387,7 @@ test('practice combines silent bars with a tempo ladder and resets on stop', asy
   await expect.poll(() => flashes).toBe(2);
   await stop.tap();
   await practice.tap();
-  await dialog.getByText('Tempo', { exact: true }).tap();
+  await dialog.getByRole('group', { name: 'Modes' }).getByText('Tempo').tap();
   await dialog
     .getByRole('combobox', { name: 'Every (bars)' })
     .selectOption('1');
@@ -419,6 +421,7 @@ test('choose a pattern with the keyboard and dismiss the picker without leaving 
   const page = await browser.newPage();
   await openApp(page);
   await page.getByRole('button', { name: /Practice/ }).press('Enter');
+  await page.getByRole('tab', { name: 'Accents' }).press('Enter');
   const trigger = page.getByRole('button', { name: /Pattern/ });
   await trigger.press('Enter');
   await page
@@ -509,17 +512,17 @@ test('counts 6/8 in two or six and displays the current pulse', async () => {
   await page
     .getByRole('combobox', { name: 'Time signature' })
     .selectOption('6/8');
-  expect(await page.getByText('Beat – / 2').isVisible()).toBe(true);
+  expect(await page.getByText('2 beats').isVisible()).toBe(true);
   expect(
     await page.getByText('dotted quarter', { exact: true }).first().isVisible()
   ).toBe(true);
   await page.getByRole('button', { name: /Practice/ }).tap();
   await page.getByRole('tab', { name: 'Rhythm' }).tap();
   await page
-    .getByRole('combobox', { name: 'BPM counts' })
+    .getByRole('combobox', { name: 'Beat unit' })
     .selectOption('eighth');
   await page.getByRole('button', { name: 'Done' }).tap();
-  expect(await page.getByText('Beat – / 6').isVisible()).toBe(true);
+  expect(await page.getByText('6 beats').isVisible()).toBe(true);
   expect(
     await page
       .getByRole('slider', { name: /Tempo/ })
@@ -543,8 +546,8 @@ test('recalls a saved exercise independently from the last used settings', async
   await menu('Polyrhythm').selectOption('4:3');
   await menu('Sound').selectOption('bell');
   await menu('Feel').selectOption('shuffle');
-  await page.getByRole('tab', { name: 'Training' }).click();
-  await page.getByText('Random', { exact: true }).click();
+  await page.getByRole('tab', { name: 'Drills' }).click();
+  await page.getByRole('group', { name: 'Modes' }).getByText('Random').click();
   await page.getByRole('tab', { name: 'Session' }).click();
   await page.getByLabel('Preset name').fill('Warmup');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -576,7 +579,7 @@ test('recalls a saved exercise independently from the last used settings', async
   expect(await menu('Sound').inputValue()).toBe('bell');
   expect(await menu('Polyrhythm').inputValue()).toBe('4:3');
   expect(await menu('Feel').inputValue()).toBe('shuffle');
-  await page.getByRole('tab', { name: 'Training' }).click();
+  await page.getByRole('tab', { name: 'Drills' }).click();
   expect(await page.getByRole('checkbox', { name: 'Random' }).isChecked()).toBe(
     true
   );
@@ -619,7 +622,7 @@ test('keyboard navigation moves across practice panels without changing tempo', 
   const page = await browser.newPage();
   await openApp(page);
   await page.getByRole('button', { name: /Practice/ }).press('Enter');
-  await page.getByRole('tab', { name: 'Training' }).press('ArrowRight');
+  await page.getByRole('tab', { name: 'Accents' }).press('ArrowRight');
   await page.getByRole('tabpanel', { name: 'Rhythm' }).waitFor();
   await page.keyboard.press('End');
   await page.getByRole('tabpanel', { name: 'Session' }).waitFor();
@@ -628,7 +631,7 @@ test('keyboard navigation moves across practice panels without changing tempo', 
   await name.pressSequentially('Slow blues');
   expect(await name.inputValue()).toBe('Slow blues');
   await page.getByRole('tab', { name: 'Session' }).press('ArrowRight');
-  await page.getByRole('tabpanel', { name: 'Training' }).waitFor();
+  await page.getByRole('tabpanel', { name: 'Drills' }).waitFor();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Stop' }).waitFor();
   await page.keyboard.press('Space');
@@ -780,8 +783,8 @@ test('edits the second of two identical bars and completes the saved exercise af
   await page.getByRole('tab', { name: 'Rhythm' }).tap();
   await page.getByRole('textbox', { name: 'Time signatures' }).fill('4/4 4/4');
   await page.getByRole('button', { name: 'Apply' }).tap();
-  await menu('BPM counts').selectOption('half');
-  await page.getByRole('tab', { name: 'Training' }).tap();
+  await menu('Beat unit').selectOption('half');
+  await page.getByRole('tab', { name: 'Accents' }).tap();
   await menu('Edit bar').selectOption('1');
   function first(beat: string) {
     return page
@@ -794,6 +797,7 @@ test('edits the second of two identical bars and completes the saved exercise af
   await menu('Practice timer').selectOption('bars-2');
   await page.reload();
   await practice.tap();
+  await page.getByRole('tab', { name: 'Accents' }).tap();
   expect(await first('accent').isVisible()).toBe(true);
   await menu('Edit bar').selectOption('1');
   expect(await first('silent').isVisible()).toBe(true);
@@ -857,7 +861,7 @@ test('Play becomes Stop immediately while audio is blocked, without inventing a 
     false
   );
   await page.getByText('Starting', { exact: true }).waitFor({ timeout: 2000 });
-  expect(await page.getByText('Beat – / 4').isVisible()).toBe(true);
+  expect(await page.getByText('4 beats').isVisible()).toBe(true);
   await stop.tap();
   expect(await play.isVisible()).toBe(true);
   await page.close();
