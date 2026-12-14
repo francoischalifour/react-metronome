@@ -75,6 +75,15 @@ test('the core patches options atomically without opening audio', async () => {
   expect(player.getSnapshot()).toMatchObject({ status: 'stopped', bpm: 100 });
 });
 
+test('rejects a null sound like an unknown one', async () => {
+  const { createMetronome } = await import('@francoischalifour/metronome');
+  const unknown = new TypeError('Unknown click sound');
+  for (const sound of [null, 'piano'] as never[]) {
+    expect(() => createMetronome({ sound })).toThrow(unknown);
+    expect(() => createMetronome().configure({ sound })).toThrow(unknown);
+  }
+});
+
 let browser: Browser;
 let bundle: string;
 beforeAll(async () => {

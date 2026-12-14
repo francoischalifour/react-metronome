@@ -66,6 +66,7 @@ function copyOptions(
       ? copy.pattern.map(row => row.map(copyBeat))
       : copy.pattern.map(copyBeat);
   if (copy.practice) copy.practice = { ...copy.practice };
+  if (copy.sound === null) throw new TypeError('Unknown click sound');
   if (typeof copy.sound === 'object') {
     if (previous && sameSound(copy.sound, previous.input)) {
       copy.sound = previous.value;
