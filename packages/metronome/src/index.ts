@@ -25,6 +25,11 @@ export type {
   Subdivision,
 };
 
+// Audio Session API, available in Safari 16.4+.
+interface AudioSession {
+  type: string;
+}
+
 type Playback = Inactive | Extract<MetronomeSnapshot, { status: 'playing' }>;
 
 const idle = { status: 'stopped', error: null } as const;
@@ -159,9 +164,23 @@ export function createMetronome(
     try {
       clearTimeout(idleTimeout);
       if (warm && warm.state !== 'running') closeIdleContext();
+      // On iOS, play through the ringer switch like other music apps.
+      const session = (globalThis.navigator as { audioSession?: AudioSession })
+        ?.audioSession;
+      if (session) session.type = 'playback';
       const audio = warm ?? new AudioContext({ latencyHint: 'interactive' });
       warm = undefined;
       context = audio;
+      // The system can suspend or close the output during playback, e.g. for
+      // a phone call. Resume it, or report an output that cannot recover.
+      // A closed context rejects resume().
+      audio.onstatechange = () => {
+        if (context !== audio || !loop || audio.state === 'running') return;
+        audio.resume().catch(() => {
+          if (context === audio)
+            fail(new Error('Audio output stopped. Press play to restart.'));
+        });
+      };
       timeout = setTimeout(
         () => fail(new Error('Audio blocked. Press play to retry.')),
         3000

@@ -296,6 +296,44 @@ test('quick restarts reuse the audio device and an idle player releases it', asy
   await page.close();
 });
 
+test('resumes audio the system suspends and reports an output it cannot recover', async () => {
+  const page = await browser.newPage();
+  const devices = await page.evaluateHandle(() => {
+    const devices: AudioContext[] = [];
+    window.AudioContext = class extends AudioContext {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        devices.push(this);
+      }
+    };
+    return devices;
+  });
+  await mount(page);
+  await page.getByText('Stop').waitFor();
+  await devices.evaluate(([device]) => device!.suspend());
+  await expect
+    .poll(() => devices.evaluate(([device]) => device!.state))
+    .toBe('running');
+  expect(await page.getByText('Stop').isVisible()).toBe(true);
+
+  await devices.evaluate(([device]) => {
+    device!.resume = () => Promise.reject(new Error('Interrupted'));
+    return device!.suspend();
+  });
+  await page
+    .getByText('Audio output stopped. Press play to restart.')
+    .waitFor();
+  expect(await page.evaluate(() => window.app.events.at(-1))).toBe('error');
+  await page.getByText('Start', { exact: true }).click();
+  await page.getByText('Stop').waitFor();
+
+  await devices.evaluate(devices => devices.at(-1)!.close());
+  await page
+    .getByText('Audio output stopped. Press play to restart.')
+    .waitFor();
+  await page.close();
+});
+
 test('restores a stopped metronome after React hides playback', async () => {
   const page = await browser.newPage();
   await mount(page);

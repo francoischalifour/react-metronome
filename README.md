@@ -318,9 +318,13 @@ Gain from 0 (silent) to 1 (full amplitude). Automatic clicks between beats play 
 | `isGap`            | Whether the current bar is a scheduled silent bar.                   |
 | `beat`             | Beat in the bar, starting at `1`.                                    |
 | `subBeat`          | Click within the beat, starting at `1`.                              |
-| `error`            | The startup `Error`, or `null`.                                      |
+| `error`            | Why audio failed to start or stopped, or `null`.                     |
 
 While the output device starts, `status` is `'starting'`. Beat one follows the audio output clock. Stopping silences playback immediately and keeps the audio context ready for five seconds between takes. Calling `stop()` after `'completed'` or `'error'` returns the status to `'stopped'` and clears the error.
+
+If the system suspends audio during playback, for example for a phone call, the metronome resumes it. If the output cannot resume or closes, `status` becomes `'error'` with the message "Audio output stopped. Press play to restart."
+
+Where the browser supports the [Audio Session API](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/audioSession) (Safari 16.4 and later), `start()` sets `navigator.audioSession.type` to `'playback'` so clicks play like music rather than sound effects.
 
 The `bar`, `beat` and `subBeat` counters are zero outside playback.
 
