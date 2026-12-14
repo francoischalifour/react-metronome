@@ -34,6 +34,19 @@ function copySample(samples: Float32Array, rate: number) {
   return copy;
 }
 
+// React recreates inline sound objects on every render. The same samples at
+// the same rate are the same sound.
+function sameSound(a: Changes['sound'], b: Changes['sound']) {
+  return (
+    a === b ||
+    (typeof a === 'object' &&
+      typeof b === 'object' &&
+      a.sampleRate === b.sampleRate &&
+      a.regular === b.regular &&
+      a.accent === b.accent)
+  );
+}
+
 // A later tempo patch must not re-read mutable input.
 function copyOptions(
   options: Changes,
@@ -54,7 +67,7 @@ function copyOptions(
       : copy.pattern.map(copyBeat);
   if (copy.practice) copy.practice = { ...copy.practice };
   if (typeof copy.sound === 'object') {
-    if (previous && copy.sound === previous.input) {
+    if (previous && sameSound(copy.sound, previous.input)) {
       copy.sound = previous.value;
       return copy;
     }

@@ -1055,6 +1055,31 @@ test('a live tempo edit lets the current sample finish without replaying it', as
   await page.close();
 });
 
+test('an inline sound object with the same samples keeps playing the original sound', async () => {
+  const page = await offlinePage(1);
+  await page.evaluate(() => {
+    const regular = new Float32Array(2400).fill(0.5);
+    window.app.render({ sound: { sampleRate: 48000, regular } });
+    Object.assign(window, { regular });
+  });
+  await page.getByText('Start').click();
+  await page.evaluate(async () => {
+    const paused = window.offline.suspend(0.25);
+    window.rendered = window.offline.startRendering();
+    await paused;
+    const { regular } = window as unknown as { regular: Float32Array };
+    // A fresh wrapper around the same array must not copy it again.
+    regular.fill(0);
+    window.app.render({ sound: { sampleRate: 48000, regular } });
+    await OfflineAudioContext.prototype.resume.call(window.offline);
+  });
+  const clicks = await listen(page);
+  expect(clicks.map(({ time }) => Math.round(time * 100) / 100)).toEqual([
+    0, 0.5,
+  ]);
+  await page.close();
+});
+
 test('repeating bars keep their distinct accents and pitch across a tempo step', async () => {
   const page = await offlinePage(3.2);
   await page.evaluate(() =>

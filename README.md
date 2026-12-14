@@ -247,7 +247,7 @@ function createSampleMetronome(buffer: AudioBuffer) {
 
 You can supply a second `Float32Array` as `accent`. Without it, accents play at full level and regular clicks at 65%.
 
-Each sample can last up to one second, with values from −1 to 1. Both samples share a rate of 8,000 to 192,000 Hz. Long tails fade before the next subdivision. In React, reuse the sound object across renders and pass a new one to change samples.
+Each sample can last up to one second, with values from −1 to 1. Both samples share a rate of 8,000 to 192,000 Hz. Long tails fade before the next subdivision. Samples are copied once: pass a new `Float32Array` to change them.
 
 ### countInBars
 
