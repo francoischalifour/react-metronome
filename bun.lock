@@ -24,13 +24,13 @@
     },
     "packages/metronome": {
       "name": "@francoischalifour/metronome",
-      "version": "0.0.0",
+      "version": "0.1.0",
     },
     "packages/react-metronome": {
       "name": "@francoischalifour/react-metronome",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
-        "@francoischalifour/metronome": "workspace:*",
+        "@francoischalifour/metronome": "workspace:^",
       },
       "peerDependencies": {
         "react": ">=16.8",

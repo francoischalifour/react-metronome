@@ -99,7 +99,7 @@ Both packages accept the same options. You can omit any of them.
 - **Practice** · [countInBars](#countinbars) · [durationBars](#durationbars) · [practice](#practice)
 - **Audio** · [sound](#sound) · [volume](#volume)
 
-In TypeScript, use `satisfies` to check an exercise without widening its literal types. Both packages export `MetronomeOptions` and `MetronomeSnapshot`.
+In TypeScript, use `satisfies` to check an exercise without widening its literal types. Both packages export `MetronomeOptions`, `MetronomeSnapshot`, `Metronome`, `Changes`, `Position`, `Beat`, `BeatUnit`, `Subdivision` and `Samples`.
 
 ```ts
 import type { MetronomeOptions } from '@francoischalifour/metronome';
@@ -219,7 +219,7 @@ createMetronome({ swing: 2 / 3 }); // Exact shuffle
 
 > `number` | optional
 
-Layer 2 to 16 evenly spaced high clicks over each bar. Both voices start on beat one. Muting a beat leaves the second voice playing.
+Layer 2 to 16 evenly spaced high clicks over each bar. Both voices start on beat one. Muting a beat leaves the second voice playing. To leave headroom, the main clicks play at 55% of their level and the second voice at 45%.
 
 ```js
 // Three against two.
@@ -327,6 +327,20 @@ If the system suspends audio during playback, for example for a phone call, the 
 Where the browser supports the [Audio Session API](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/audioSession) (Safari 16.4 and later), `start()` sets `navigator.audioSession.type` to `'playback'` so clicks play like music rather than sound effects.
 
 The `bar`, `beat` and `subBeat` counters are zero outside playback.
+
+## Browser support and gotchas
+
+The engine needs the Web Audio API and plays nothing during server rendering.
+
+- **Call `start()` from a click or tap.** Browsers block audio that starts without a user gesture. If the output has not started after 3 seconds, `status` becomes `'error'` with the message "Audio blocked. Press play to retry."
+- **iOS mute switch.** Safari can silence web audio when the ringer switch is on silent. On Safari 16.4 and later, `start()` requests the `'playback'` audio session, which is meant to play through the switch. On older versions, turn silent mode off.
+- **Test coverage.** CI runs the tests in Chromium only. Safari and Firefox are not tested automatically.
+
+## Migrating from 2017
+
+The 2017 `<Metronome>` component with a `render` prop is now the `useMetronome()` hook from `@francoischalifour/react-metronome`. Rename `tempo` to `bpm`, and replace `beatsPerMeasure` with `timeSignature`, for example `'5/4'`.
+
+The `beats`, `alternateBeats` and `crossBeats` options throw a `TypeError`. Use [timeSignature](#timesignature), [pattern](#pattern) and [polyrhythm](#polyrhythm) instead.
 
 ## License
 
