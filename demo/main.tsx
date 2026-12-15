@@ -63,23 +63,13 @@ function App() {
   const active = status === 'playing' || status === 'starting';
   function toggle() {
     if (active) stop();
-    else startPlayback();
-  }
-
-  function startPlayback() {
-    if (active) return;
-    // iOS can silence ambient Web Audio even while the clock is running.
-    const { audioSession } = navigator as Navigator & {
-      audioSession?: { type: string };
-    };
-    if (audioSession) audioSession.type = 'playback';
-    start();
+    else start();
   }
   const { tapping, label: tapLabel, tap } = useTapTempo(changeTempo);
   const progress = useDrillProgress(practice, playback);
 
   const elapsedRef = useRef(0);
-  useWebMCP({ session, start: startPlayback, stop, tap, elapsedRef, playback });
+  useWebMCP({ session, start, stop, tap, elapsedRef, playback });
 
   // Keep the light below rapid flashing rates, even with one-beat bars.
   const downbeat =
