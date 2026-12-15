@@ -1,4 +1,4 @@
-import { sameMeter, samePractice, type Rhythm } from './rhythm';
+import { downbeat, sameMeter, samePractice, type Rhythm } from './rhythm';
 import type { Position } from './types';
 
 // One section loops until the next meter change, gap or tempo step.
@@ -27,7 +27,7 @@ function atBar(rhythm: Rhythm, bar: number): Rhythm {
 function countIn(exercise: Rhythm): Rhythm {
   return {
     ...exercise,
-    pattern: exercise.pattern.map((_, i) => (i === 0 ? 'accent' : 'regular')),
+    pattern: downbeat(exercise.pattern.length),
     subdivision: 1,
     offbeat: 0.5,
     practice: undefined,

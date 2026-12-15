@@ -43,6 +43,7 @@ const defaults = {
   countInBars: undefined,
   durationBars: undefined,
 } satisfies Record<keyof MetronomeOptions, undefined>;
+const optionNames = Object.keys(defaults) as (keyof MetronomeOptions)[];
 
 const useCommit = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -58,21 +59,7 @@ export function useMetronome(
   }, [player]);
   useCommit(() => {
     player.configure({ ...defaults, ...options });
-  }, [
-    player,
-    options.bpm,
-    options.pattern,
-    options.subdivision,
-    options.swing,
-    options.timeSignature,
-    options.beatUnit,
-    options.polyrhythm,
-    options.sound,
-    options.volume,
-    options.practice,
-    options.countInBars,
-    options.durationBars,
-  ]);
+  }, [player, ...optionNames.map(name => options[name])]);
   useCommit(() => {
     mounted.current = true;
     return () => {

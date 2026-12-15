@@ -60,7 +60,7 @@ function range(
   }
 }
 
-function downbeat(length: number): Beat[] {
+export function downbeat(length: number): Beat[] {
   return Array.from({ length }, (_, i) => (i === 0 ? 'accent' : 'regular'));
 }
 
