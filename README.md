@@ -21,10 +21,6 @@ npm install @francoischalifour/react-metronome  # React hook
 
 Use `createMetronome()` for a steady click at 120 BPM. Call `start()` from a user gesture so the browser can play audio.
 
-```sh
-npm i @francoischalifour/metronome
-```
-
 ```html
 <button id="play">Play</button> <button id="stop">Stop</button>
 ```
@@ -41,10 +37,6 @@ document.getElementById('stop').onclick = metronome.stop;
 ## React
 
 `useMetronome()` takes the same [options](#options) and returns the current playback state with stable `start()` and `stop()` functions. Requires React 16.8 or later.
-
-```sh
-npm i @francoischalifour/react-metronome
-```
 
 ```jsx
 import { useMetronome } from '@francoischalifour/react-metronome';
