@@ -10,7 +10,7 @@
     "bun.lock",
     "node_modules/**",
     "CHANGELOG.md",
-    "**/REFERENCE.md"
+    ".claude/**"
   ],
   "endOfLine": "lf",
   "sortImports": true,
