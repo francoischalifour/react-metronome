@@ -15,6 +15,8 @@ import {
   ratios,
   steps,
   valid,
+  minTempo,
+  maxTempo,
   type Settings,
   type useSessions,
 } from './sessions';
@@ -51,7 +53,7 @@ const fields = {
     description:
       'Exercise bars after count-in. Use null to loop. Replaces minutes.',
   },
-  bpm: integer(30, 300),
+  bpm: integer(minTempo, maxTempo),
   volume: { ...integer(0, 100), description: 'Percentage' },
   pattern: {
     oneOf: [
@@ -110,7 +112,7 @@ const fields = {
           silentBars: { enum: bars },
           everyBars: { enum: bars },
           stepBpm: { enum: steps },
-          targetBpm: integer(30, 300),
+          targetBpm: integer(minTempo, maxTempo),
           omitProbability: {
             type: 'number',
             minimum: 0.05,
@@ -226,8 +228,8 @@ function isPractice(
         bars.includes(everyBars) &&
         typeof targetBpm === 'number' &&
         Number.isInteger(targetBpm) &&
-        targetBpm >= 30 &&
-        targetBpm <= 300))
+        targetBpm >= minTempo &&
+        targetBpm <= maxTempo))
   );
 }
 

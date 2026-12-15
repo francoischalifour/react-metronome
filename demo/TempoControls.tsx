@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-const minTempo = 30;
-const maxTempo = 300;
+import { maxTempo, minTempo } from './sessions';
+
 const degreesPerBpm = 270 / (maxTempo - minTempo);
 
 export function clampTempo(value: number) {

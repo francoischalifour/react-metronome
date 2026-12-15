@@ -2,6 +2,7 @@ import { memo, useState, useMemo } from 'react';
 
 import {
   meterSettings,
+  barCount,
   durations,
   beatUnits,
   countIns,
@@ -249,7 +250,7 @@ export function Sessions({
           >
             {countIns.map(n => (
               <option key={n} value={n}>
-                {n === 0 ? 'Off' : n === 1 ? '1 bar' : n + ' bars'}
+                {n === 0 ? 'Off' : barCount(n)}
               </option>
             ))}
           </select>
@@ -276,7 +277,7 @@ export function Sessions({
             <optgroup label="Bars">
               {sessionLengths.map(n => (
                 <option key={n} value={'bars-' + n}>
-                  {n} {n === 1 ? 'bar' : 'bars'}
+                  {barCount(n)}
                 </option>
               ))}
             </optgroup>

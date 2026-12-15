@@ -52,6 +52,9 @@ export function meterSettings(
   return { timeSignature, beatUnit, pattern, polyrhythm: undefined };
 }
 
+export const minTempo = 30;
+export const maxTempo = 300;
+
 export const beatUnits = [
   'whole',
   'half',
@@ -150,7 +153,7 @@ const initial: Settings = {
   minutes: 0,
 };
 
-function barCount(count: number) {
+export function barCount(count: number) {
   return count === 1 ? '1 bar' : count + ' bars';
 }
 
@@ -234,8 +237,8 @@ export function valid(settings: Settings) {
           !settings.minutes)) &&
       countIns.includes(settings.countInBars ?? 0) &&
       Number.isInteger(settings.bpm) &&
-      settings.bpm >= 30 &&
-      settings.bpm <= 300 &&
+      settings.bpm >= minTempo &&
+      settings.bpm <= maxTempo &&
       Number.isInteger(settings.volume) &&
       typeof settings.sound === 'string' &&
       settings.subdivision !== undefined &&

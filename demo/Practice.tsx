@@ -8,8 +8,11 @@ import {
   type useSessions,
   patterns,
   bars,
+  barCount,
   steps,
   patternSettings,
+  minTempo,
+  maxTempo,
 } from './sessions';
 
 function Setting({
@@ -111,7 +114,8 @@ export const Practice = memo(function Practice(
             ...training,
             everyBars: 4,
             stepBpm: 5,
-            targetBpm: bpm === 300 ? 270 : Math.min(300, bpm + 30),
+            targetBpm:
+              bpm === maxTempo ? bpm - 30 : Math.min(maxTempo, bpm + 30),
           });
         const {
           stepBpm: _step,
@@ -139,7 +143,7 @@ export const Practice = memo(function Practice(
     if (first) return first;
     if (polyrhythm) return polyrhythm + ':' + beats.length;
     if (typeof timeSignature !== 'string')
-      return timeSignature.length + ' bars';
+      return barCount(timeSignature.length);
     if (swing === 2 / 3) return 'Shuffle';
     if (swing && swing > 0.5) return 'Swing';
     return undefined;
@@ -212,8 +216,8 @@ export const Practice = memo(function Practice(
             <input
               aria-label="Target BPM"
               type="range"
-              min="30"
-              max="300"
+              min={minTempo}
+              max={maxTempo}
               value={ramp.targetBpm}
               onChange={e =>
                 onTraining({ ...ramp, targetBpm: e.target.valueAsNumber })
