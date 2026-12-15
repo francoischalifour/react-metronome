@@ -432,6 +432,16 @@ test('choose a pattern with the keyboard and dismiss the picker without leaving 
   await page.keyboard.press('Enter');
   await trigger.and(page.locator(':focus')).waitFor();
   expect(await trigger.textContent()).toBe('Jazz · 2 and 4');
+  // An edited pattern is custom until it matches a built-in one again.
+  const pad = page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Beat 1,/ });
+  await pad.click();
+  expect(await trigger.textContent()).toBe('Custom');
+  await pad.click();
+  await pad.click();
+  expect(await trigger.textContent()).toBe('Jazz · 2 and 4');
+  await trigger.focus();
   await page.keyboard.press('Enter');
   await page
     .getByRole('button', { name: 'Straight four', exact: true })
@@ -746,7 +756,30 @@ test('WebMCP and the instrument share one exercise and transport', async () => {
         practice: { playBars: 4, silentBars: 2, stepBpm: 5 },
       })
     ).rejects.toThrow();
+    for (const practice of [
+      {},
+      { volume: 1 },
+      { omitProbability: 0.07 },
+      { omitProbability: 1 },
+      { playBars: 5, silentBars: 1 },
+      { everyBars: 4, stepBpm: 5, targetBpm: 301 },
+      { everyBars: 4, stepBpm: 5, targetBpm: 120.5 },
+    ]) {
+      await expect(run('configure_metronome', { practice })).rejects.toThrow();
+    }
     expect((await run('get_metronome')).settings).toMatchObject(exercise);
+    await run('configure_metronome', { practice: { omitProbability: 0.15 } });
+    expect((await run('get_metronome')).settings.practice).toEqual({
+      omitProbability: 0.15,
+    });
+    await run('configure_metronome', {
+      practice: null,
+      timeSignature: ['3/4'],
+    });
+    expect((await run('get_metronome')).settings.practice).toBeUndefined();
+    expect(
+      await page.getByRole('button', { name: /Practice/ }).textContent()
+    ).toBe('1 bar');
     await run('load_preset', { name: 'Three over two' });
     expect(await tempo.inputValue()).toBe('96');
     await run('control_playback', { action: 'start' });

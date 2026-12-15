@@ -35,8 +35,44 @@ function object(properties: Input, required: string[] = []) {
   return { type: 'object', properties, required, additionalProperties: false };
 }
 function integer(minimum: number, maximum: number) {
-  return { type: 'integer', minimum, maximum };
+  return { type: 'integer', minimum, maximum } as const;
 }
+
+type FieldSchema =
+  | { enum: readonly unknown[] }
+  | {
+      type: 'integer' | 'number';
+      minimum: number;
+      maximum: number;
+      multipleOf?: number;
+    };
+
+function matches(schema: FieldSchema, value: unknown) {
+  if ('enum' in schema) return schema.enum.includes(value);
+  return (
+    typeof value === 'number' &&
+    value >= schema.minimum &&
+    value <= schema.maximum &&
+    (schema.type !== 'integer' || Number.isInteger(value)) &&
+    // Count steps instead of dividing: 0.15 / 0.05 is not a whole number.
+    (!schema.multipleOf ||
+      Number.isInteger(value * Math.round(1 / schema.multipleOf)))
+  );
+}
+
+const practiceFields: Record<string, FieldSchema> = {
+  playBars: { enum: bars },
+  silentBars: { enum: bars },
+  everyBars: { enum: bars },
+  stepBpm: { enum: steps },
+  targetBpm: integer(minTempo, maxTempo),
+  omitProbability: {
+    type: 'number',
+    minimum: 0.05,
+    maximum: 0.95,
+    multipleOf: 0.05,
+  },
+};
 const rowSchema = {
   type: 'array',
   minItems: 1,
@@ -107,19 +143,7 @@ const fields = {
     oneOf: [
       { type: 'null' },
       {
-        ...object({
-          playBars: { enum: bars },
-          silentBars: { enum: bars },
-          everyBars: { enum: bars },
-          stepBpm: { enum: steps },
-          targetBpm: integer(minTempo, maxTempo),
-          omitProbability: {
-            type: 'number',
-            minimum: 0.05,
-            maximum: 0.95,
-            multipleOf: 0.05,
-          },
-        }),
+        ...object(practiceFields),
         minProperties: 1,
         dependentRequired: {
           playBars: ['silentBars'],
@@ -129,7 +153,7 @@ const fields = {
           targetBpm: ['everyBars', 'stepBpm'],
         },
       },
-    ] as const,
+    ],
   },
 };
 const named = object(
@@ -191,45 +215,20 @@ function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
+// The engine rejects an incomplete gap or tempo group when settings are checked.
 function isPractice(
   value: unknown
 ): value is NonNullable<Settings['practice']> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const {
-    playBars,
-    silentBars,
-    stepBpm,
-    everyBars,
-    targetBpm,
-    omitProbability,
-  } = value as Input;
-  const keys = Object.keys(value);
+  const entries = Object.entries(value);
   return (
-    keys.length > 0 &&
-    keys.every(key =>
-      Object.hasOwn(fields.practice.oneOf[1].properties, key)
-    ) &&
-    (omitProbability === undefined ||
-      (typeof omitProbability === 'number' &&
-        omitProbability >= 0.05 &&
-        omitProbability <= 0.95 &&
-        Number.isInteger(omitProbability * 20))) &&
-    ((playBars === undefined && silentBars === undefined) ||
-      (typeof playBars === 'number' &&
-        bars.includes(playBars) &&
-        typeof silentBars === 'number' &&
-        bars.includes(silentBars))) &&
-    ((stepBpm === undefined &&
-      everyBars === undefined &&
-      targetBpm === undefined) ||
-      (typeof stepBpm === 'number' &&
-        steps.includes(stepBpm) &&
-        typeof everyBars === 'number' &&
-        bars.includes(everyBars) &&
-        typeof targetBpm === 'number' &&
-        Number.isInteger(targetBpm) &&
-        targetBpm >= minTempo &&
-        targetBpm <= maxTempo))
+    entries.length > 0 &&
+    entries.every(([key, setting]) => {
+      const schema = Object.hasOwn(practiceFields, key)
+        ? practiceFields[key]
+        : undefined;
+      return schema !== undefined && matches(schema, setting);
+    })
   );
 }
 

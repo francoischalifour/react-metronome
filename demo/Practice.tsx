@@ -5,6 +5,7 @@ import { PracticeTabs } from './PracticeTabs';
 import {
   editBeat,
   pulse,
+  sameBeats,
   type useSessions,
   patterns,
   bars,
@@ -85,8 +86,7 @@ export const Practice = memo(function Practice(
       p.timeSignature === settings.timeSignature &&
       p.beatUnit === settings.beatUnit &&
       p.subdivision === subdivision &&
-      p.pattern[0]!.length === beats.length &&
-      p.pattern[0]!.every((beat, i) => beat === beats[i])
+      sameBeats(p.pattern[0]!, beats)
   );
   const gap = training?.playBars ? training : undefined;
   const ramp = training?.stepBpm ? training : undefined;

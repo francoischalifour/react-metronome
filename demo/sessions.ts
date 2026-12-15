@@ -10,6 +10,10 @@ export function pulse(beat: Pattern[number]) {
   return typeof beat === 'string' ? beat : beat.clicks[0]!;
 }
 
+export function sameBeats(a: Pattern, b: Pattern) {
+  return a.length === b.length && a.every((beat, i) => beat === b[i]);
+}
+
 function cycle(pattern: Pattern, index: number): Pattern {
   return pattern.map((beat, i) =>
     i !== index
@@ -281,8 +285,7 @@ function restore(
           p =>
             !p.beatUnit &&
             p.subdivision === settings.subdivision &&
-            p.pattern[0]!.length === beats.length &&
-            p.pattern[0]!.every((beat, i) => beat === beats[i])
+            sameBeats(p.pattern[0]!, beats)
         );
         settings.timeSignature = others
           ? [first, ...others.map(n => n + '/4')]
