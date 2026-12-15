@@ -71,12 +71,6 @@ function copyOptions(
   options: Changes,
   previous?: { input: Changes['sound']; value: Changes['sound'] }
 ): Changes {
-  if (
-    'beats' in options ||
-    'alternateBeats' in options ||
-    'crossBeats' in options
-  )
-    throw new TypeError('Use timeSignature, pattern and polyrhythm');
   const copy: Changes = { ...options };
   if (Array.isArray(copy.timeSignature))
     copy.timeSignature = copy.timeSignature.slice();
